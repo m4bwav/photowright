@@ -1,7 +1,7 @@
-# Provenance: written fresh for photowright 0.28.0 from harvest notes on louis-e/orthofacade (Apache-2.0,
-# https://github.com/louis-e/orthofacade), technique-harvest/ai-docs/sources/local/louis-e-orthofacade.md.
-# Idea only (output-driven sampling of a known 3D wall rectangle from 360-degree panoramas, median over
-# views, green-ratio vegetation mask); no code was copied.
+# Provenance: written fresh for photowright 0.28.0 from harvest notes louis-e-orthofacade
+# (technique-harvest/ai-docs/sources/local/louis-e-orthofacade.md) on https://github.com/louis-e/orthofacade
+# (Apache-2.0). Idea only (output-driven sampling of a known 3D wall rectangle from 360-degree panoramas,
+# median over views, green-ratio vegetation mask); no code was copied.
 """facade: metric, fronto-parallel texture of a planar wall from one or more equirectangular panoramas.
 
 The loop runs over the output: every texel of a wall rectangle known in 3D (two ground points, a base and a
