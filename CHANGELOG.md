@@ -12,6 +12,11 @@ Nothing yet.
 
 Every entry below is in a tagged release; the version is in each heading.
 
+### C-20261129-2 · 2026-11-29 · 0.28.1: provenance headers on facade.py and its test name the harvest notes
+because: harvestwright's final check needs the notes id and source URL in each built file.
+files: scripts/phw/facade.py, tests/test_phw26.py, scripts/phw/core.py, .claude-plugin/plugin.json.
+Comment-only change.
+
 ### C-20261129-1 · 2026-11-29 · 0.28.0: facade cuts metric wall textures out of 360 panoramas (harvest of louis-e/orthofacade)
 because: harvest notes technique-harvest/ai-docs/sources/local/louis-e-orthofacade.md; `perspective` on an equirectangular image cannot straighten its curved lines.
 files: scripts/phw/facade.py, scripts/phw/__init__.py, tests/test_phw26.py, skills/photowright/SKILL.md, references/transform-merge.md, scripts/phw/core.py, .claude-plugin/plugin.json.

@@ -1,5 +1,7 @@
-# Provenance: written fresh for photowright 0.28.0 (harvest of louis-e/orthofacade, idea only; see
-# scripts/phw/facade.py).
+# Provenance: written fresh for photowright 0.28.0 from harvest notes louis-e-orthofacade
+# (technique-harvest/ai-docs/sources/local/louis-e-orthofacade.md) on https://github.com/louis-e/orthofacade
+# (Apache-2.0). Idea only (output-driven sampling of a known 3D wall rectangle from 360-degree panoramas,
+# median over views, green-ratio vegetation mask); no code was copied.
 """Proof bars for phw 0.28.0: `facade` turns equirectangular panoramas into a metric wall texture.
 
 Fixture: a synthetic street. A textured wall (1 m checker plus a smooth colour ramp) is ray-cast into 2:1
