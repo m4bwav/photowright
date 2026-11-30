@@ -12,6 +12,11 @@ Nothing yet.
 
 Every entry below is in a tagged release; the version is in each heading.
 
+### C-20261129-1 · 2026-11-29 · 0.28.0: facade cuts metric wall textures out of 360 panoramas (harvest of louis-e/orthofacade)
+because: harvest notes technique-harvest/ai-docs/sources/local/louis-e-orthofacade.md; `perspective` on an equirectangular image cannot straighten its curved lines.
+files: scripts/phw/facade.py, scripts/phw/__init__.py, tests/test_phw26.py, skills/photowright/SKILL.md, references/transform-merge.md, scripts/phw/core.py, .claude-plugin/plugin.json.
+New `facade` command: output-driven ray sampling of a known wall rectangle, multi-view median, `--mask-green`, unseen texels transparent. Synthetic MAE 0.020 vs 0.088 for corner homography; held-out 0.102 vs 0.155.
+
 ### C-20261120-2 · 2026-11-20 · 0.27.0: camraw --match fits the Camera Raw sliders to a reference (arXiv:2610.36896, PREEN)
 because: technique harvest of arXiv:2610.36896 (PREEN: Exemplar-Based Color Style Transfer with Smartphone Editor Presets), verdict adopt-partly. The paper matches a reference's look by predicting editor presets rather than remapping colours, so the result stays editable; photowright's only route was `tone --match` (Reinhard Lab transfer), which leaves nothing to tweak.
 files: scripts/phw/rawio.py (match_sliders, fit_sliders, lab_signature, hist_overlap, small_copy), tests/test_phw25.py, skills/photowright/SKILL.md, README.md, scripts/phw/core.py, .claude-plugin/plugin.json, ai-docs/notes/bakeoff/camraw-match-2026-11-20.md
