@@ -1,9 +1,10 @@
 """Transform and merge: warp, perspective, upscale, stitch, stack.
+harvestwright: al-upscaling https://insiderllm.com/guides/ai-upscaling-locally-real-esrgan-supir-comfyui/ tier - 2026-12-03
 
 Rungs:
   warp         1 own mesh/grid warp, bilinear sampling in linear light   | 2 OpenCV remap
   perspective  1 own 4-point homography (DLT) + bilinear sampling        | 2 OpenCV warpPerspective
-  upscale      1 Lanczos in linear light (invents no detail)             | 3 Real-ESRGAN: stub only
+  upscale      1 Lanczos in linear light (invents no detail)             | 3 Real-ESRGAN x4plus or SeedVR2 via ComfyUI
   stitch       2 OpenCV Stitcher; rung 1 refuses (no own feature matcher and bundle adjuster)
   stack        1 own Laplacian pyramids: exposure fusion (Mertens 2007) and focus stacking
                2 OpenCV createMergeMertens on request
@@ -17,10 +18,10 @@ import numpy as np
 from . import core
 from .core import OPS, Used, load, probe, save, out_for, floats, to_lin, to_enc
 
-ESRGAN_ROUTE = ("upscale --method realesrgan is rung 3 and not built: run Real-ESRGAN (BSD-3-Clause, "
-                "https://github.com/xinntao/Real-ESRGAN) through comfyui-gen's ComfyUI upscale-model nodes; phw "
-                "downloads nothing. A model invents detail: record the step with invented_detail: true (as for "
-                "generative fill) and flag text and faces in its output. Rung 1 Lanczos invents none (invented_detail: false).")
+ESRGAN_ROUTE = ("upscale --method realesrgan is rung 3: Real-ESRGAN x4plus (BSD-3-Clause, "
+                "https://github.com/xinntao/Real-ESRGAN) through ComfyUI's core upscale-model nodes; phw downloads "
+                "nothing (put RealESRGAN_x4plus.pth in models/upscale_models). A model invents detail: the step is "
+                "recorded with invented_detail: true; flag text and faces. Rung 1 Lanczos invents none (invented_detail: false).")
 STITCH_REFUSAL = ("stitch needs OpenCV (rung 2: pip install opencv-python). There is no rung 1 stitcher: feature "
                   "matching, bundle adjustment and seam finding are not rebuilt in photowright. Hugin (GPL) is the "
                   "free app route.")
@@ -186,9 +187,26 @@ def op_perspective(img, p, used):
 
 # ---------------------------------------------------------------- upscale
 def op_upscale(img, p, used):
-    if p.get("method") == "realesrgan":
-        raise SystemExit("upscale: " + ESRGAN_ROUTE)
     r = core.op_resize(img, {"width": p["width"], "height": p["height"], "filter": "lanczos"}, used)
+    if p.get("method") == "realesrgan":
+        from . import comfy
+        try:
+            c = img.color()
+            rgb = c if c.shape[2] >= 3 else np.repeat(c, 3, axis=2)
+            res, info = comfy.esrgan_upscale(rgb[..., :3], p["width"], p["height"])
+            if c.shape[2] == 1:
+                res = res.mean(axis=2, keepdims=True)
+            px = np.concatenate([res, r.px[..., c.shape[2]:]], axis=2) if img.alpha else res
+            used.add("upscale", 3, f"ComfyUI Real-ESRGAN ({info['model']})")
+            p.update(model=info["model"], invented_detail=True)
+            out = r.copy(px=px.astype(np.float32))
+            out.notes.append(f"rung 3 Real-ESRGAN via {info['server']}: {info['seconds']} s, {info['queued_ahead']} jobs ahead")
+            out.notes.append("Real-ESRGAN invents detail (sharper edges, lower PSNR than Lanczos): check text and faces "
+                             "against the source before use (alpha, if any, is Lanczos)")
+            return out
+        except comfy.Unavailable as e:
+            r.notes.append(f"fell back: {e}")
+            p["fell_back"] = str(e)
     if p.get("method") == "seedvr2":
         from . import comfy
         try:
@@ -501,8 +519,6 @@ def cmd_perspective(a):
 
 
 def cmd_upscale(a):
-    if a.method == "realesrgan":
-        raise SystemExit("upscale: " + ESRGAN_ROUTE)
     from PIL import Image, ImageOps
     with Image.open(a.input) as im:
         w, h = ImageOps.exif_transpose(im).size
@@ -597,7 +613,7 @@ core.DOCTOR_GROUPS.append(lambda: {
     "upscale --method seedvr2": (3, "SeedVR2 3B/7B int8 via ComfyUI core nodes; falls back to Lanczos"),
     "relight --model iclight": (3, "IC-Light v1 fc + Depth Anything V2 Small via ComfyUI; falls back to own ramp"),
     "relight --method own": (1, "own directional gain in linear light"),
-    "upscale --method realesrgan": (3, "not built: comfyui-gen route documented"),
+    "upscale --method realesrgan": (3, "Real-ESRGAN x4plus via ComfyUI core nodes; falls back to Lanczos"),
     "stitch": (2, "OpenCV Stitcher") if probe("cv2") else (0, "refused at rung 1 (needs OpenCV)"),
     "stack (exposure, focus)": (1, "own Laplacian pyramids"),
 })

@@ -1,5 +1,7 @@
 """Rung 3 ComfyUI routes: graph builders and fallback offline (HTTP mocked), live runs when the
-server at PHW_COMFY_URL (default http://127.0.0.1:8199) answers, skipped otherwise."""
+server at PHW_COMFY_URL (default http://127.0.0.1:8199) answers, skipped otherwise.
+harvestwright: al-upscaling https://insiderllm.com/guides/ai-upscaling-locally-real-esrgan-supir-comfyui/ tier - 2026-12-03 (Real-ESRGAN tests)
+"""
 import json
 import os
 import sys
@@ -293,6 +295,28 @@ class Fallback(unittest.TestCase):
         self.assertEqual((prm["model"], prm["seed"]), (comfy.SEEDVR2["7b"], 9))
         self.assertTrue(any("invents detail" in n for n in r["notes"]))
         self.assertEqual(Image.open(r["output"]).size, (192, 160))
+
+    def test_esrgan_graph(self):  # harvestwright: al-upscaling (2026-12-03)
+        g = comfy.graph_esrgan("a.png", 192, 160)
+        self.assertEqual(g["m"]["inputs"]["model_name"], comfy.ESRGAN)
+        self.assertEqual((g["rs"]["inputs"]["width"], g["rs"]["inputs"]["height"]), (192, 160))
+
+    def test_upscale_esrgan_falls_back_when_down(self):
+        with self.down():
+            r = run("upscale", self.src, "--method", "realesrgan", "--scale", 2, "-o", self.d / "u.png")
+        self.assertEqual(r["rung"], 1)
+        self.assertFalse(r["steps"][0]["params"]["invented_detail"])
+        self.assertEqual(Image.open(r["output"]).size, (192, 160))
+
+    def test_mocked_esrgan_flags_invented(self):
+        def fake(rgb, w, h, model=comfy.ESRGAN):
+            return np.full((h, w, 3), 0.5, np.float32), {"model": model, "server": "mock", "seconds": 0,
+                                                          "queued_ahead": 0}
+        with mock.patch.object(comfy, "esrgan_upscale", side_effect=fake):
+            r = run("upscale", self.src, "--method", "realesrgan", "--scale", 2, "-o", self.d / "u.png")
+        self.assertEqual(r["rung"], 3)
+        self.assertTrue(r["steps"][0]["params"]["invented_detail"])
+        self.assertTrue(any("invents detail" in n for n in r["notes"]))
 
     def test_relight_needs_prompt(self):
         with self.assertRaises(SystemExit) as cm:
