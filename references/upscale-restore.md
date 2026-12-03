@@ -1,4 +1,5 @@
 # Upscale, denoise, restore
+<!-- harvestwright: al-upscaling https://insiderllm.com/guides/ai-upscaling-locally-real-esrgan-supir-comfyui/ tier - 2026-12-03 -->
 
 Checked 2026-11-16.
 
@@ -24,6 +25,8 @@ Checked 2026-11-16.
 | HAT | Apache-2.0 | YES | https://github.com/XPixelGroup/HAT |
 | 4x-UltraSharp | CC BY-NC-SA 4.0 | NO | https://openmodeldb.info/models/4x-UltraSharp |
 
+Measured 2026-12-03 (harvestwright al-upscaling, insiderllm.com upscaling guide; ideas only): three generated stills shrunk 4x with a box filter and brought back up. Real-ESRGAN x4plus kept Laplacian variance near the original's (54 to 212 against originals of 100 to 389) where Lanczos fell to 2 to 12; PSNR went the other way on two of three (held-out 31.7 dB against Lanczos 37.3 dB), the usual sharpness-versus-fidelity trade. About 1.1 s per still on a 16 GB card once loaded (13 s cold). Opt-in, never the default; flag invented detail on text and faces.
+
 Community upscalers on OpenModelDB each carry their own licence; check per model. https://openmodeldb.info/
 
 ## Face and old-photo restore
@@ -36,4 +39,4 @@ Community upscalers on OpenModelDB each carry their own licence; check per model
 Face restorers change identity; output them as a separate masked layer flagged invented.
 
 ## On disk
-`models/upscale_models` is empty. Only video latent upscalers (LTX, MiniMax H3). Face locators present: `ultralytics/bbox/face_yolov8m.pt`, `detection/mediapipe_face_fp32.safetensors`.
+`models/upscale_models` holds `RealESRGAN_x4plus.pth` (64 MB, since 2026-12-03; `upscale --method realesrgan`). Also video latent upscalers (LTX, MiniMax H3). Face locators present: `ultralytics/bbox/face_yolov8m.pt`, `detection/mediapipe_face_fp32.safetensors`.

@@ -1,4 +1,5 @@
 # Changelog: photowright
+<!-- harvestwright: al-upscaling https://insiderllm.com/guides/ai-upscaling-locally-real-esrgan-supir-comfyui/ tier - 2026-12-03 -->
 
 Every change to [skills/photowright/SKILL.md](skills/photowright/SKILL.md) and its companions, newest first, each with the reason. Reasons cite lessons in [LEARNINGS.md](LEARNINGS.md) (`L-`) and test runs in [TESTS.md](TESTS.md) (`T-`).
 
@@ -11,6 +12,11 @@ Nothing yet.
 ## Released
 
 Every entry below is in a tagged release; the version is in each heading.
+
+### C-20261203-1 · 2026-12-03 · 0.29.0: `upscale --method realesrgan` runs Real-ESRGAN x4plus through ComfyUI
+because: a harvest of an upscaling guide (insiderllm.com, ideas only) measured Real-ESRGAN x4plus against Lanczos on three generated stills: far sharper edges (Laplacian variance 94 vs 2 on the held-out still, original 57) at lower PSNR (31.7 vs 37.3 dB).
+files: scripts/phw/comfy.py, scripts/phw/transform.py, tests/test_comfy.py, tests/test_phw3.py, references/upscale-restore.md, scripts/phw/core.py, .claude-plugin/plugin.json.
+The stub that refused `--method realesrgan` is now a rung 3 route on ComfyUI core nodes (UpscaleModelLoader, ImageUpscaleWithModel), recorded with invented_detail: true and falling back to Lanczos when the server or model is missing. Real-ESRGAN is BSD-3-Clause; phw downloads nothing.
 
 ### C-20261129-2 · 2026-11-29 · 0.28.1: provenance headers on facade.py and its test name the harvest notes
 because: harvestwright's final check needs the notes id and source URL in each built file.

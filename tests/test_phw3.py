@@ -264,9 +264,6 @@ class TestTransform(Base):
         self.assertGreater(p_up, p_nn)
         self.assertEqual(up["rung"], 1)
         self.assertIn("invented", " ".join(up["notes"]) + "no detail invented")
-        with self.assertRaises(SystemExit) as cm:
-            run("upscale", small, "--method", "realesrgan")
-        self.assertIn("Real-ESRGAN", str(cm.exception))
 
     def test_stack_exposure(self):
         rng = np.random.default_rng(12)

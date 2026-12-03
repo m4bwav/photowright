@@ -1,5 +1,9 @@
 """Rung 3: local models through a ComfyUI server (standard library HTTP only).
 
+harvestwright: al-upscaling https://insiderllm.com/guides/ai-upscaling-locally-real-esrgan-supir-comfyui/ tier - 2026-12-03
+
+  upscale --method realesrgan  core UpscaleModelLoader + ImageUpscaleWithModel (RealESRGAN_x4plus.pth, BSD-3-Clause)
+
 Routes (node class names checked against GET /object_info on 2026-11-17, see
 references/comfyui-nodes.md):
   cutout --method birefnet  core LoadBackgroundRemovalModel + RemoveBackground (birefnet.safetensors, MIT)
@@ -41,6 +45,7 @@ FLORENCE = "Florence-2-large"
 SAM2 = "sam2.1_hiera_base_plus.safetensors"
 SEEDVR2 = {"3b": "seedvr2_3b_int8_convrot.safetensors", "7b": "seedvr2_7b_int8_convrot.safetensors"}
 SEEDVR2_VAE = "seedvr2_ema_vae_fp16.safetensors"
+ESRGAN = "RealESRGAN_x4plus.pth"  # BSD-3-Clause, 64 MB, github.com/xinntao/Real-ESRGAN releases v0.1.0
 QWEN_EDIT = "qwen_image_edit_2511_fp8mixed.safetensors"
 QWEN_LORA = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
 QWEN_CLIP = "qwen_2.5_vl_7b_fp8_scaled.safetensors"
@@ -419,6 +424,28 @@ def seedvr2_upscale(rgb, width, height, seed, size="3b"):
     if res.shape[:2] != (int(height), int(width)):
         raise Unavailable(f"SeedVR2 returned {res.shape[1]}x{res.shape[0]}, expected {width}x{height}")
     return res, {"model": unet, "seed": int(seed), "server": url(), "seconds": round(secs, 1), "queued_ahead": ahead}
+
+
+def graph_esrgan(image, width, height, model=ESRGAN):
+    """Core UpscaleModelLoader + ImageUpscaleWithModel (tiled by ComfyUI), then Lanczos to the exact size."""
+    return {
+        "img": {"class_type": "LoadImage", "inputs": {"image": image}},
+        "m": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": model}},
+        "up": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["m", 0], "image": ["img", 0]}},
+        "rs": {"class_type": "ImageScale", "inputs": {"image": ["up", 0], "upscale_method": "lanczos",
+                                                       "width": int(width), "height": int(height), "crop": "disabled"}},
+        "out": {"class_type": "PreviewImage", "inputs": {"images": ["rs", 0]}},
+    }
+
+
+def esrgan_upscale(rgb, width, height, model=ESRGAN):
+    check(["UpscaleModelLoader", "ImageUpscaleWithModel", "ImageScale"], {("UpscaleModelLoader", "model_name"): model})
+    name = upload(png_bytes(rgb), f"phw_{_tag()}.png")
+    outs, ahead, secs = run_graph(graph_esrgan(name, width, height, model))
+    res = fetch_first(outs)
+    if res.shape[:2] != (int(height), int(width)):
+        raise Unavailable(f"Real-ESRGAN returned {res.shape[1]}x{res.shape[0]}, expected {width}x{height}")
+    return res, {"model": model, "server": url(), "seconds": round(secs, 1), "queued_ahead": ahead}
 
 
 def qwen_edit_fill(rgb, hole, prompt, seed):
