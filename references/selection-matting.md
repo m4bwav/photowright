@@ -28,6 +28,7 @@ Pipeline: a model gives the coarse mask, erode/dilate gives a trimap, a matting 
 | MODNet (portraits) | Apache-2.0 | Apache-2.0 (repo) | YES, portraits only | https://github.com/ZHKKKe/MODNet |
 | RMBG-1.4 | Bria | bria-rmbg-1.4 licence: "source-available model for non-commercial use" | NO | https://huggingface.co/briaai/RMBG-1.4 |
 | RMBG-2.0 | Bria | other licence, HF gate, commercial needs a Bria agreement | NO | https://huggingface.co/briaai/RMBG-2.0 |
+| BEN3 (PramaLLC) | MIT (README text only, no LICENSE file) | HF tagged MIT, ungated, but ben3.pth embeds Meta DINOv3 ViT-B/16 (DINOv3 License, gated); released generator only, fusion model is commercial | NO, recheck if the encoder is relicensed | https://github.com/PramaLLC/BEN3 , https://huggingface.co/PramaLLC/BEN3 |
 | SAM 3 | Meta | Meta-gated | NO unless a measured gain | project rule |
 
 rembg bundles several models; only its U2-Net, IS-Net and BiRefNet options qualify, its Bria option does not.
