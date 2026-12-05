@@ -13,6 +13,11 @@ Nothing yet.
 
 Every entry below is in a tagged release; the version is in each heading.
 
+### C-20261204-1 · 2026-12-04 · 0.30.0: `resize` decodes JPEGs with shrink-on-load (Pillow draft); `--no-draft` opts out
+because: a harvest of pyvips (github.com/libvips/pyvips, MIT; API called in a scratch venv, nothing copied) measured Pillow's draft at 1185 MB -> 48 MB and 1.16 s -> 0.71 s on a 300 MP JPEG downscale, matching pyvips' own thumbnail.
+files: scripts/phw/core.py, tests/test_phw27.py, references/rung2-free-tools.md, .claude-plugin/plugin.json.
+When the input is JPEG and the requested size is at most half the source on both axes, load() asks Pillow for a DCT-scaled decode no smaller than the target, then the usual linear-light Lanczos lands on the exact size (PSNR above 40 dB against the full decode). PNG and other inputs are untouched. The measured pyvips table is in rung2-free-tools.md.
+
 ### C-20261203-1 · 2026-12-03 · 0.29.0: `upscale --method realesrgan` runs Real-ESRGAN x4plus through ComfyUI
 because: a harvest of an upscaling guide (insiderllm.com, ideas only) measured Real-ESRGAN x4plus against Lanczos on three generated stills: far sharper edges (Laplacian variance 94 vs 2 on the held-out still, original 57) at lower PSNR (31.7 vs 37.3 dB).
 files: scripts/phw/comfy.py, scripts/phw/transform.py, tests/test_comfy.py, tests/test_phw3.py, references/upscale-restore.md, scripts/phw/core.py, .claude-plugin/plugin.json.

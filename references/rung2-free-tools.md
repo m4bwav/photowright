@@ -1,4 +1,5 @@
 # Rung 2: free, unrestricted tools
+<!-- harvestwright: ap-pyvips https://github.com/libvips/pyvips tier - 2026-12-04 -->
 
 Checked 2026-11-16 on Mark's Windows 11 PC. Rule: open source, no account or key, output sellable; copyleft tools are called as external processes, never bundled or imported into photowright's code. Licences are as stated by each project at the source URL; recheck before a release. Install sizes are approximate Windows installer/package sizes.
 
@@ -32,6 +33,17 @@ Probe pattern: `Get-Command <exe>` / `where.exe <exe>`, then also check default 
 - Adds: demand-driven streaming, so huge images (gigapixel, deep zoom tiles) in small memory, often the fastest resize/thumbnail; HEIF, JXL, OpenSlide, PDF via poppler; 16-bit and float pipelines.
 - Call: `pip install pyvips[binary]` ships prebuilt libvips (~15-20 MB wheel); or Windows zip from GitHub releases (~40 MB) with `vips.exe`. Probe `vips --version`.
 - Trap: with the non-binary pyvips on Windows you must add the vips `bin` to PATH or `os.add_dll_directory` before import. LGPL dynamic linking is fine for calling.
+- Measured 2026-12-04 (harvest ap-pyvips, scratch venv, pyvips 3.2.0 + libvips 8.18 via `pyvips[binary]`; synthetic 20000x15000 RGB JPEG Q85, 300 MP; peak working set per child process):
+
+| job | time | peak RAM |
+|---|---|---|
+| Pillow open + thumbnail to 1000 px, no draft (phw before 0.30.0) | 1.16 s | 1185 MB |
+| Pillow `draft('RGB', ...)` then thumbnail (phw 0.30.0 `resize` default) | 0.71 s | 48 MB |
+| pyvips `thumbnail` (shrink-on-load) | 0.76 s | 141 MB |
+| Pillow GaussianBlur(3) full size, save | 7.41 s | 3454 MB |
+| pyvips gaussblur(3) sequential, save | 1.36 s | 303 MB |
+
+- Reading: for JPEG downscales Pillow's own draft matches pyvips, so phw does that at rung 1. For full-resolution filters on gigapixel images pyvips is about 5x faster and 11x leaner: the reason to route those to pyvips when it is installed (a later build).
 
 ### ImageMagick - not installed
 - Licence: ImageMagick License (Apache-2.0-style, permissive). https://imagemagick.org/script/license.php
