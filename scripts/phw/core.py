@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# harvestwright: ap-pyvips https://github.com/libvips/pyvips tier - 2026-12-04
 """photowright CLI: edit raster images from the command line, as replayable recipe steps.
 
 Rung 1 is Pillow + NumPy (plus a stdlib 16-bit PNG codec, because Pillow reduces
@@ -41,7 +42,7 @@ try:
 except Exception:  # pragma: no cover - Pillow built without LittleCMS
     ImageCms = None
 
-VERSION = "0.29.0"
+VERSION = "0.30.0"
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Hooks filled by the other modules of the package (masks, compose, layered).
@@ -240,8 +241,34 @@ def _exif_bytes(ex):
     return ex.tobytes()
 
 
-def load(path, used=None):
-    """Open, apply EXIF orientation, read ICC/EXIF/XMP, return Img (float32 straight alpha)."""
+def draft_size(path, width=None, height=None, scale=None):
+    """Displayed-orientation output size a resize asks for, or None when it cannot be known cheaply."""
+    try:
+        with Image.open(path) as im:
+            if im.format != "JPEG":
+                return None
+            w, h = im.size
+            if im.getexif().get(274, 1) in (5, 6, 7, 8):
+                w, h = h, w
+    except Exception:
+        return None
+    if scale:
+        return (max(1, round(w * scale)), max(1, round(h * scale)))
+    if width and height:
+        return (width, height)
+    if width:
+        return (width, max(1, round(h * width / w)))
+    if height:
+        return (max(1, round(w * height / h)), height)
+    return None
+
+
+def load(path, used=None, draft=None):
+    """Open, apply EXIF orientation, read ICC/EXIF/XMP, return Img (float32 straight alpha).
+
+    draft=(w, h): the size the caller will shrink to. On a JPEG at least twice that size on both axes,
+    Pillow's draft decodes at a DCT scale (1/2, 1/4, 1/8) no smaller than the target: far less memory and
+    time, and the later Lanczos resize still lands on the exact size (harvestwright ap-pyvips)."""
     path = Path(path)
     for hook in LOAD_HOOKS:   # rung 2 formats (rawio): return an Img, or register an opener and return None
         r = hook(path, used)
@@ -252,6 +279,13 @@ def load(path, used=None):
         fmt = im.format
         exif = im.getexif()
         orient = exif.get(274, 1)
+        if draft and fmt == "JPEG" and im.mode in ("RGB", "L"):
+            dw, dh = (draft[1], draft[0]) if orient in (5, 6, 7, 8) else draft
+            if dw * 2 <= im.width and dh * 2 <= im.height:
+                full = im.size
+                im.draft(im.mode, (dw, dh))
+                if im.size != full:
+                    notes.append(f"JPEG draft decode {full[0]}x{full[1]} -> {im.size[0]}x{im.size[1]} (shrink-on-load; --no-draft for full decode)")
         icc = im.info.get("icc_profile")
         xmp = im.info.get("xmp") or im.info.get("XML:com.adobe.xmp")
         pd = png_bitdepth(path) if fmt == "PNG" else None
@@ -911,7 +945,7 @@ def log_line(path, ops, out, used, seconds, extra=None):
 def edit_command(a, tag, steps, ext=None):
     t0 = time.time()
     used = Used()
-    img = load(a.input, used)
+    img = load(a.input, used, None if getattr(a, "no_draft", False) else getattr(a, "draft", None))
     img = apply_steps(img, steps, used)
     out = out_for(a.input, a.output, tag, ext)
     save(img, out, getattr(a, "bits", None), used)
@@ -990,6 +1024,7 @@ def cmd_resize(a):
     else:
         raise SystemExit("resize: give --scale or --width/--height")
     p["filter"] = a.filter
+    a.draft = draft_size(a.input, a.width, a.height, a.scale)
     return edit_command(a, "resize", [{"op": "resize", "params": p}])
 
 
@@ -1387,6 +1422,8 @@ def build_parser():
     p.add_argument("--height", type=int)
     p.add_argument("--scale", type=float)
     p.add_argument("--filter", default="lanczos", choices=("lanczos", "bicubic", "bilinear", "box", "nearest"))
+    p.add_argument("--no-draft", action="store_true",
+                   help="decode JPEGs at full size even when the output is half the source or smaller")
     p = edit("rotate", cmd_rotate, "rotate (degrees counter-clockwise), straighten, flip")
     p.add_argument("--angle", type=float, default=0.0)
     p.add_argument("--straighten", action="store_true", help="crop to the largest rectangle with no empty corners")
