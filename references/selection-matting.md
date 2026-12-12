@@ -38,3 +38,14 @@ rembg bundles several models; only its U2-Net, IS-Net and BiRefNet options quali
 - `models/background_removal/birefnet.safetensors` (core ComfyUI background-removal folder).
 - `custom_nodes/comfyui_layerstyle` bundles node code for BiRefNet, RMBG (Bria, excluded), SAM2, SAM-HQ, EVF-SAM and LaMa; no weights under `models/sams`, `models/sam2`, `models/rembg`.
 - `models/detection/sam_3d_body_dinov3_bf16.safetensors` is Meta SAM 3D Body, not a selection model.
+
+## Enclosed holes after a cutout (2026-12-12)
+
+A colour key that clears enclosed patches, and a matting model (BiRefNet, RMBG), both cut see-through holes in
+anything inside the subject that is close to the background colour: eye whites, grey hair, pale skin. `cutout
+--method key` floods only from the border at tol 12 in Lab, so it cannot make enclosed holes. Check a BiRefNet
+cutout on a saturated colour, not on a background close to the original. The best fix comes at the source: render
+on real transparency (gpt-image-2 `background: "transparent"`, LayerDiffuse), or on a key colour the subject does
+not use. pixelwright 1.23.0 `pxw.py holes CUT --source UNCUT [--fill OUT]` sorts each hole into a real gap or a
+bite and restores bites from the uncut image. Source: the Pixel Horde ghost faces (pixelwright CHANGELOG
+C-20261212-24).
