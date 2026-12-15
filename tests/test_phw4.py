@@ -341,6 +341,79 @@ class TestBatchSheetDiff(unittest.TestCase):
         self.assertTrue(r["identical"])
         self.assertIsNone(r["psnr_db"])
 
+    def _revision_pair(self, dx=0, dy=0, alpha=False):
+        """A floor plan with one wall removed and a partition added in B; B moved dx, dy (pdf2takeoff idea)."""
+        A = Image.new("L", (200, 150), 255)
+        da = ImageDraw.Draw(A)
+        da.rectangle([20, 20, 180, 130], outline=0, width=3)
+        Bm = A.copy()
+        da.line([23, 80, 100, 80], fill=0, width=3)             # removed in B: 78 x 3
+        ImageDraw.Draw(Bm).line([140, 60, 140, 127], fill=0, width=3)  # added in B: 3 x 68
+        Bs = Image.new("L", A.size, 255)
+        Bs.paste(Bm, (dx, dy))
+        if alpha:  # B as black ink on a transparent layer: transparency must read as paper
+            lay = Image.new("RGBA", A.size, (0, 0, 0, 0))
+            lay.putalpha(Image.eval(Bs, lambda v: 255 - v))
+            lay.save(self.d / "rb.png")
+        else:
+            Bs.convert("RGB").save(self.d / "rb.png")
+        A.convert("RGB").save(self.d / "ra.png")
+        return 78 * 3, 3 * 68
+
+    def test_diff_ink_added_removed(self):
+        rem, add = self._revision_pair()
+        r = run("--json", "diff", self.d / "ra.png", self.d / "rb.png", "--ink", "--tolerance", "0")
+        self.assertEqual((r["added_pixels"], r["removed_pixels"]), (add, rem))
+        self.assertEqual([b[:4] for b in r["regions_added"]], [[139, 60, 142, 128]])
+        self.assertEqual([b[:4] for b in r["regions_removed"]], [[23, 79, 101, 82]])
+        self.assertEqual(r["changed_pixels"], add + rem)
+        ov = np.asarray(Image.open(r["overlay"]).convert("RGB")).astype(int)
+        self.assertEqual(list(ov[80, 60]), [255, 0, 0], "removed ink is red")
+        self.assertEqual(list(ov[100, 140]), [0, 0, 255], "added ink is blue")
+        self.assertTrue(ov[20, 100, 0] == ov[20, 100, 1] == ov[20, 100, 2] < 100, "kept ink is dark grey")
+        r = run("--json", "diff", self.d / "ra.png", self.d / "ra.png", "--ink")
+        self.assertTrue(r["identical"])
+        self.assertEqual(r["regions"], 0)
+
+    def test_diff_ink_transparent_layer(self):
+        rem, add = self._revision_pair(alpha=True)
+        r = run("--json", "diff", self.d / "ra.png", self.d / "rb.png", "--ink", "--tolerance", "0")
+        self.assertEqual((r["added_pixels"], r["removed_pixels"]), (add, rem))
+
+    def test_diff_ink_align(self):
+        rem, add = self._revision_pair(dx=3, dy=-2)
+        r = run("--json", "diff", self.d / "ra.png", self.d / "rb.png", "--ink")
+        self.assertGreater(r["changed_pixels"], 3 * (add + rem), "unaligned: the whole frame reads as changed")
+        r = run("--json", "diff", self.d / "ra.png", self.d / "rb.png", "--ink", "--align", "5")
+        self.assertEqual(r["shift"], [-3, 2])
+        self.assertEqual(r["regions"], 2)
+        self.assertLessEqual(abs(r["added_pixels"] - add), 6)
+        self.assertLessEqual(abs(r["removed_pixels"] - rem), 6)
+        r2 = run("--json", "diff", self.d / "ra.png", self.d / "rb.png", "--ink", "--shift=-3,2")
+        self.assertEqual((r2["added_pixels"], r2["removed_pixels"]), (r["added_pixels"], r["removed_pixels"]))
+        self.assertEqual(r2["uncovered_pixels"], 3 * 150 + 2 * 200 - 3 * 2)
+        self.assertEqual(B.find_shift(np.zeros((300, 300), np.float32), np.zeros((300, 300), np.float32), 20),
+                         (0, 0), "blank pages: the zero shift wins ties")
+
+    def test_diff_ink_specks_and_flags(self):
+        A = np.full((40, 40, 3), 255, np.uint8)
+        Bm = A.copy()
+        Bm[5, 5] = 0           # one-pixel speck: dropped by --min-region 4
+        Bm[20:24, 20:24] = 0   # 16 px blob: kept
+        Image.fromarray(A).save(self.d / "sa.png")
+        Image.fromarray(Bm).save(self.d / "sb.png")
+        r = run("--json", "diff", self.d / "sa.png", self.d / "sb.png", "--ink")
+        self.assertEqual((r["added_pixels"], r["regions"]), (16, 1))
+        r = run("--json", "diff", self.d / "sa.png", self.d / "sb.png", "--ink", "--min-region", "1")
+        self.assertEqual((r["added_pixels"], r["regions"]), (17, 2))
+        with self.assertRaises(SystemExit):
+            run("--json", "diff", self.d / "sa.png", self.d / "sb.png", "--align", "3")
+        with self.assertRaises(SystemExit):
+            run("--json", "diff", self.d / "sa.png", self.d / "sb.png", "--ink", "--shift", "2")
+        boxes, keep = B.region_boxes(np.array([[1, 1, 0, 0], [0, 0, 0, 1]], bool), 2)
+        self.assertEqual(boxes, [[0, 0, 2, 1, 2]])
+        self.assertEqual(int(keep.sum()), 2)
+
     def test_components_diagonal(self):
         m = np.zeros((5, 5), bool)
         m[0, 0] = m[1, 1] = m[3, 3] = True

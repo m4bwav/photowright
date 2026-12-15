@@ -7,7 +7,9 @@ batch  a recipe's steps over a folder. Dry run by default (lists what would be w
        the rest finish.
 sheet  images side by side in a grid with labels (before/after, variations), on a checkerboard for alpha.
 diff   what changed between two images and where: heatmap PNG, stats (max, mean, PSNR, changed share,
-       bounding box, number of changed regions).
+       bounding box, number of changed regions). --ink compares two revisions of a drawing, scan or document:
+       an overlay (red removed, blue added, grey kept), added and removed pixel counts and region boxes, with
+       an optional whole-pixel alignment search (--align N) for sheets scanned twice.
 drift  a chain of edit rounds scored against round 0 (or the previous round): median colour difference
        (CIE76 and CIEDE2000 in Lab), mean L/a/b shift, chroma and sharpness ratios, PSNR, SSIM, optionally
        outside the edit masks only, with a restart flag past a limit. After arXiv:2611.06741 (TailSteer):
@@ -167,8 +169,8 @@ def cmd_sheet(a):
 
 
 # ---------------------------------------------------------------- diff
-def components(mask):
-    """Count 8-connected regions (union-find over row runs; rung 1)."""
+def _run_labels(mask):
+    """8-connected labelling by union-find over row runs (rung 1): [(row, start, end, root)]."""
     parent = []
 
     def find(i):
@@ -176,8 +178,8 @@ def components(mask):
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
-    prev = []
-    for row in mask:
+    prev, runs = [], []
+    for y, row in enumerate(mask):
         d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
         starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
         cur = []
@@ -194,8 +196,34 @@ def components(mask):
                     parent[a] = b
                 k += 1
             cur.append((s, e, idx))
+            runs.append((y, int(s), int(e), idx))
         prev = cur
-    return len({find(i) for i in range(len(parent))})
+    return [(y, s, e, find(i)) for y, s, e, i in runs]
+
+
+def components(mask):
+    """Count 8-connected regions (union-find over row runs; rung 1)."""
+    return len({r for _, _, _, r in _run_labels(mask)})
+
+
+def region_boxes(mask, min_px=1):
+    """8-connected regions as [x0, y0, x1, y1, pixels] (x1, y1 exclusive), largest first, and a keep-mask
+    without the regions under min_px pixels."""
+    box = {}
+    for y, s, e, r in _run_labels(mask):
+        b = box.setdefault(r, [s, y, e, y + 1, 0, []])
+        b[0], b[2], b[3] = min(b[0], s), max(b[2], e), y + 1
+        b[4] += e - s
+        b[5].append((y, s, e))
+    keep = np.zeros(mask.shape, bool)
+    out = []
+    for b in box.values():
+        if b[4] >= min_px:
+            for y, s, e in b[5]:
+                keep[y, s:e] = True
+            out.append(b[:5])
+    out.sort(key=lambda b: -b[4])
+    return out, keep
 
 
 def heat(v):
@@ -235,7 +263,26 @@ def diff(pa, pb, threshold=2 / 255, gain=None):
 
 
 def cmd_diff(a):
-    st, hm = diff(a.a, a.b, a.threshold / 255.0, a.gain)
+    if a.ink:
+        thr = (24.0 if a.threshold is None else a.threshold) / 255.0
+        sh = None
+        if a.shift:
+            try:
+                sh = tuple(int(v) for v in a.shift.split(","))
+                assert len(sh) == 2
+            except (ValueError, AssertionError):
+                raise SystemExit("diff: --shift wants DX,DY in whole pixels, e.g. 2,-1")
+        st, ov = ink_diff(a.a, a.b, thr, sh, a.align, a.tolerance, a.min_region, a.changes_only)
+        out = free_path(Path(a.output) if a.output else Path(a.a).with_name(f"{Path(a.a).stem}-overlay.png"))
+        if out.resolve() in (Path(a.a).resolve(), Path(a.b).resolve()):
+            raise RuntimeError("refusing to write over a source")
+        ov.save(out)
+        return {"command": "diff", "a": str(a.a), "b": str(a.b), "overlay": str(out), **st, "rung": 1,
+                "tool": ["NumPy"], "overlay_key": "red = ink only in A (removed); blue = ink only in B (added); "
+                "grey = ink in both (faint with --changes-only); light grey border = not covered after the shift"}
+    if a.shift or a.align:
+        raise SystemExit("diff: --shift and --align need --ink")
+    st, hm = diff(a.a, a.b, (2.0 if a.threshold is None else a.threshold) / 255.0, a.gain)
     out = free_path(Path(a.output) if a.output else Path(a.a).with_name(f"{Path(a.a).stem}-diff.png"))
     if out.resolve() in (Path(a.a).resolve(), Path(a.b).resolve()):
         raise RuntimeError("refusing to write over a source")
@@ -243,6 +290,115 @@ def cmd_diff(a):
     return {"command": "diff", "a": str(a.a), "b": str(a.b), "heatmap": str(out), **st, "rung": 1,
             "tool": ["NumPy"], "heatmap_key": "dim grey = unchanged; black-red-yellow-white = larger change "
                                               "(scaled so the largest change is white unless --gain)"}
+
+
+# ---------------------------------------------------------------- ink diff (revision compare)
+# After pdf2takeoff's revision overlay (github.com/ajflow/pdf2takeoff, Apache-2.0, src/engine/compare.ts and
+# diff.ts, read 2026-12-15): ink is 1 - luma, ink only in A is removed (red), ink only in B is added (blue),
+# ink in both stays dark (or faint grey with --changes-only). Written fresh for photowright; the alignment
+# search, the neighbourhood tolerance and the speck filter are photowright's own additions.
+def ink_of(path):
+    """Ink 0..1 (0 = white paper) from any image: alpha composited over white, then 1 - Rec. 709 luma."""
+    with Image.open(path) as im:
+        x = np.asarray(im.convert("RGBA"), np.float32) / 255
+    rgb = x[..., :3] * x[..., 3:4] + (1 - x[..., 3:4])
+    return 1 - rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def shifted(B, dx, dy, shape):
+    """B moved dx right and dy down onto a canvas of shape; returns (image, covered mask)."""
+    h, w = shape
+    out = np.zeros(shape, np.float32)
+    cov = np.zeros(shape, bool)
+    ys, yd = (0, dy) if dy >= 0 else (-dy, 0)
+    xs, xd = (0, dx) if dx >= 0 else (-dx, 0)
+    hh = min(B.shape[0] - ys, h - yd)
+    ww = min(B.shape[1] - xs, w - xd)
+    if hh > 0 and ww > 0:
+        out[yd:yd + hh, xd:xd + ww] = B[ys:ys + hh, xs:xs + ww]
+        cov[yd:yd + hh, xd:xd + ww] = True
+    return out, cov
+
+
+def _shift_cost(A, B, dx, dy):
+    Bs, cov = shifted(B, dx, dy, A.shape)
+    return float(np.abs(A - Bs)[cov].mean()) if cov.any() else float("inf")
+
+
+def _maxpool2(x):
+    h, w = x.shape[0] // 2 * 2, x.shape[1] // 2 * 2
+    x = x[:h, :w]
+    return np.maximum(np.maximum(x[0::2, 0::2], x[1::2, 0::2]), np.maximum(x[0::2, 1::2], x[1::2, 1::2]))
+
+
+def find_shift(A, B, radius):
+    """Integer (dx, dy) within +-radius that best lays B on A: full search on a 2x2 max-pool pyramid (thin
+    lines survive max-pooling), then +-1 refinement at each finer level."""
+    pa, pb = [A], [B]
+    while radius >> len(pa) > 2 and min(pa[-1].shape) >= 128:
+        pa.append(_maxpool2(pa[-1]))
+        pb.append(_maxpool2(pb[-1]))
+    top = len(pa) - 1
+    r = -(-radius // (1 << top))
+    best = min(((dx, dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1)),
+               key=lambda s: (_shift_cost(pa[top], pb[top], *s), abs(s[0]) + abs(s[1])))
+    for lv in range(top - 1, -1, -1):
+        cx, cy = best[0] * 2, best[1] * 2
+        cand = [(cx + i, cy + j) for j in (-1, 0, 1) for i in (-1, 0, 1)
+                if abs(cx + i) <= radius and abs(cy + j) <= radius]
+        best = min(cand, key=lambda s: (_shift_cost(pa[lv], pb[lv], *s), abs(s[0]) + abs(s[1])))
+    return best
+
+
+def _dilate(x, r):
+    """Grey dilation (max over a (2r+1) square), r >= 0."""
+    if r <= 0:
+        return x
+    p = np.pad(x, r, mode="edge")
+    h, w = x.shape
+    out = x.copy()
+    for j in range(2 * r + 1):
+        for i in range(2 * r + 1):
+            out = np.maximum(out, p[j:j + h, i:i + w])
+    return out
+
+
+def ink_diff(pa, pb, threshold=24 / 255, shift=None, align=0, tolerance=1, min_region=4, changes_only=False):
+    """Revision compare for drawings, scans and documents (dark ink on light paper)."""
+    A, B = ink_of(pa), ink_of(pb)
+    if shift is None:
+        shift = find_shift(A, B, align) if align > 0 else (0, 0)
+    Bs, cov = shifted(B, shift[0], shift[1], A.shape)
+    # removed: A has ink that B lacks everywhere within `tolerance` px; added the other way round
+    rem = (A - _dilate(Bs, tolerance) > threshold) & cov
+    add = (Bs - _dilate(A, tolerance) > threshold) & cov
+    regions_removed, rem = region_boxes(rem, min_region)
+    regions_added, add = region_boxes(add, min_region)
+    kept = (np.minimum(A, Bs) > threshold) & cov & ~rem & ~add
+    n = int(cov.sum())
+    st = {"mode": "ink", "shift": [int(shift[0]), int(shift[1])], "threshold": round(threshold, 4),
+          "tolerance_px": tolerance, "min_region_px": min_region,
+          "added_pixels": int(add.sum()), "removed_pixels": int(rem.sum()), "kept_ink_pixels": int(kept.sum()),
+          "uncovered_pixels": int(A.size - n)}
+    ch = add | rem
+    st["changed_pixels"] = int(ch.sum())
+    st["changed_share"] = round(st["changed_pixels"] / max(1, n), 5)
+    st["identical"] = st["changed_pixels"] == 0
+    st["regions_added"] = regions_added[:20]
+    st["regions_removed"] = regions_removed[:20]
+    st["regions"] = len(regions_added) + len(regions_removed)
+    if ch.any():
+        ys, xs = np.nonzero(ch)
+        st["bbox"] = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+    else:
+        st["bbox"] = None
+    grey = np.maximum(A, Bs) * (0.25 if changes_only else 0.85)
+    red = np.where(rem, A, 0)
+    blue = np.where(add, Bs, 0)
+    grey = np.where(ch, 0, grey)
+    rgb = np.stack([1 - grey - blue, 1 - grey - red - blue, 1 - grey - red], -1)
+    rgb[~cov] = 0.9
+    return st, Image.fromarray(np.rint(np.clip(rgb, 0, 1) * 255).astype(np.uint8))
 
 
 # ---------------------------------------------------------------- drift over an edit chain
@@ -432,8 +588,20 @@ def add_commands(sub, edit):
     p.add_argument("a")
     p.add_argument("b")
     p.add_argument("-o", "--output", help="heatmap PNG")
-    p.add_argument("--threshold", type=float, default=2.0, help="change counted above this (0-255 scale)")
+    p.add_argument("--threshold", type=float, help="change counted above this (0-255 scale; default 2, "
+                                                    "24 with --ink)")
     p.add_argument("--gain", type=float, help="heatmap gain (default: largest change = white)")
+    p.add_argument("--ink", action="store_true", help="revision compare for drawings, scans and documents: "
+                   "red = removed (ink only in A), blue = added (ink only in B), with pixel counts and boxes")
+    p.add_argument("--shift", help="--ink: move B by DX,DY whole pixels (+x right, +y down) before comparing; "
+                   "write a negative first value as --shift=-3,2")
+    p.add_argument("--align", type=int, default=0, metavar="N",
+                   help="--ink: find the best whole-pixel shift of B within +-N px (scans fed twice)")
+    p.add_argument("--tolerance", type=int, default=1, metavar="PX",
+                   help="--ink: ink counts as kept if the other side has ink within PX px (default 1; 0 = exact)")
+    p.add_argument("--min-region", type=int, default=4, metavar="PX",
+                   help="--ink: drop added or removed specks smaller than this (default 4 px)")
+    p.add_argument("--changes-only", action="store_true", help="--ink: fade unchanged ink to faint grey")
     p.set_defaults(fn=cmd_diff)
     p = sub.add_parser("drift", help="score an edit chain against round 0: colour, sharpness, PSNR, SSIM, restart flag")
     p.add_argument("rounds", nargs="+", help="ROUND0 ROUND1 ... in order")

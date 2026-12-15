@@ -35,7 +35,7 @@ Every result lists the rung and tool used for each step (`used`). Report it in o
 | Geometry and merge: warp, perspective, upscale, stack, panorama, wall texture from 360 panoramas | `warp`, `perspective`, `upscale`, `stack`, `stitch`, `facade` | [transform-merge.md](../../references/transform-merge.md), [upscale-restore.md](../../references/upscale-restore.md) |
 | Layers, PSD, ORA, blend modes, text, shadows | `layers <recipe>`, `open` | [layered-formats.md](../../references/layered-formats.md): read before building or opening a PSD |
 | Many files at once | `batch` (dry run until `--apply`), `run` to replay a recipe | |
-| Show the change | `sheet` (before/after), `diff` (heatmap and numbers) | |
+| Show the change | `sheet` (before/after), `diff` (heatmap and numbers); `diff --ink --align 4` for two revisions of a drawing, scan or document (red removed, blue added, counts and boxes) | |
 | Raster to vector | `trace --kind logo\|icon\|line\|photo\|pixel\|centreline`, then `vcheck`, `simplify`, `export` | [vectorize.md](../../references/vectorize.md), [vector-formats.md](../../references/vector-formats.md) |
 | "Can photowright do X like Photoshop?" | `explain <term>` | [photoshop-feature-map.md](../../references/photoshop-feature-map.md) |
 
