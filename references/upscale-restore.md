@@ -17,6 +17,11 @@ Checked 2026-11-16.
 | SCUNet | Apache-2.0 | YES | https://github.com/cszn/SCUNet |
 | NAFNet | MIT | YES | https://github.com/megvii-research/NAFNet |
 
+Measured 2026-12-15 (harvestwright ishandutta2007-image-denoising-landscape; Noise2Self, Batson and Royer 2019, https://arxiv.org/abs/1901.11365, ideas only; rung 1 only, no OpenCV): four Kodak photos (http://r0k.us/graphics/kodak/) with Gaussian noise added at sigma 5, 15 and 30 on the 8-bit scale, PSNR against the clean photo, averaged over the four.
+- The fixed defaults hurt light noise. At sigma 5, `denoise` (median radius 1) took 34.18 dB down to 28.05 dB, and `--method bilateral` (colour sigma 8) to 33.28 dB. At sigma 30 the bilateral default barely helped (18.88 to 19.75 dB) where colour sigma 32 reached 22.96 dB. Look at a photo's noise before denoising it, and raise the bilateral colour sigma with the noise.
+- Noise2Self calibration needs no clean reference. Make a J-invariant copy of the filter: split the pixels into a 4 by 4 grid of offsets, replace each group by its 4-neighbour mean, filter, and keep the filter's output only on that group. The strength whose copy best predicts the noisy image is the best strength for that copy. With a guard that keeps the input when the best loss is at least twice the noise variance (estimated from the finest diagonal Haar band), calibrated on a 256 px centre crop, the result was mixed. It kept light-noise photos untouched (median at sigma 5: 34.18 against 28.05 dB) and found strong bilateral settings for heavy noise (sigma 30: 23.30 against 19.75 dB). At sigma 15 it lost (bilateral 25.86 against 27.00 dB, median 25.36 against 26.14 dB). The J-invariant output throws away each pixel's own value, and a crop's best strength does not always hold for the whole frame.
+- Held out (scikit-image's astronaut photo, NASA, another family): the same pattern. Median at sigma 5 went from 34.51 dB with the input kept to 31.55 dB with the default. Bilateral at sigma 30 went from 20.40 dB with the default to 25.24 dB calibrated. The calibrated median lost 0.75 dB at sigma 15. Not wired into `denoise`: the part worth building next is a noise check (the Haar estimate) that warns or skips before a light-noise photo is smoothed.
+
 ## Upscalers
 | Model | Licence | Default? | Source |
 |---|---|---|---|
