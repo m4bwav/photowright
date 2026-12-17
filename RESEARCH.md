@@ -12,3 +12,10 @@ The sourced research lives in [references/](references/) (13 files, checked 2026
 - Moving: matting and upscaling models (BiRefNet, Real-ESRGAN and successors, [upscale-restore.md](references/upscale-restore.md)); tracers (VTracer releases, Potrace, AI vectorizers, [vectorize.md](references/vectorize.md)); agent image-editing skills and MCP servers ([prior-art.md](references/prior-art.md)).
 - Licence facts that bite: seam carving left out (Adobe patent flag); copyleft tools only as subprocesses; imagetracerpy and Photopea terms not yet verified at source.
 - Community practice: the everscout `image-editing` beat (built 2026-11-17, not scanned yet).
+
+### R-20261217-1 · 2026-12-17 · 2D Gaussian Splatting for Bezier Spline Line Art Vectorization
+- Summary: Splits the sketch skeleton graph into strokes using depth and semantic features, then fits Bezier strokes; claims state of the art for line art. Watch for code as an upgrade to photowright's tracing route for sketches.
+- Track: subject
+- Sources: https://doi.org/10.1145/3799902.3811211
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
