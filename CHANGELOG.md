@@ -7,6 +7,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261217-3 · 2026-12-17 · 0.32.0: `photo` tells real photographs from art and can move them aside
+because: Mark wanted the photographs in a 32k-file wallpaper folder sorted into their own folder.
+files: scripts/phw/photo.py, scripts/phw/photo_clip.py, scripts/phw/__init__.py, tests/test_phw29.py, skills/photowright/SKILL.md, kb/tools.json, .claude-plugin/plugin.json, scripts/phw/core.py.
+Own signals first, measured on a random 600-file sample of the folder: camera EXIF survived in 1 of 600 files (it stays a strong yes when present), and the noise residual (median 16 px patch std after a 3x3 mean: 3.5 for CLIP-art files vs 5.2 for CLIP-photo files, 10-90% ranges overlapping) and colour count did not separate, so they are reported, not scored. Rung 3 does the work: CLIP ViT-L/14 zero-shot, 14 photo prompts against 22 art prompts, softmax at temperature 25 (labelled check set of 73 photos and 86 artworks drawn from the sheets: AUC 0.990 vs 0.976 for 6+13 prompts at temperature 100). Threshold 0.38: 0.35 missed 1 of 73 photos and let in 3 of 86 artworks, 0.40 missed 8 and let in 2; the 0.28-0.42 band holds about 9% of files and is mixed (space renders, dark fantasy art, staged product shots), so 0.38 errs toward keeping the photos folder clean. Without rung 3, files with no camera EXIF score 0 and never move. The helper drops its own folder from sys.path because transformers imports a package named `kernels`, which scripts/phw/kernels.py shadowed.
+
 ### C-20261217-2 · 2026-12-17 · 0.31.1: `pixelart` 1x route tightened; report JSON fixed
 because: the first full run over a 32k-wallpaper folder moved 188 files; a sheet showed the 20 that came through the 1x route were nearly all ink drawings, comics, flags and op-art, and `--report` crashed on numpy bools after the moves.
 files: scripts/phw/pixelart.py, .claude-plugin/plugin.json, scripts/phw/core.py.

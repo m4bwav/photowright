@@ -36,6 +36,7 @@ Every result lists the rung and tool used for each step (`used`). Report it in o
 | Layers, PSD, ORA, blend modes, text, shadows | `layers <recipe>`, `open` | [layered-formats.md](../../references/layered-formats.md): read before building or opening a PSD |
 | Many files at once | `batch` (dry run until `--apply`), `run` to replay a recipe | |
 | Find pixel art in a folder (stills, animated GIF/WebP; upscaled by whole or fractional factors, or 1x) | `pixelart DIR --move-to DIR/pixel-art` (dry run until `--apply`; `--undo <manifest>`; `--report r.json` keeps every score) | |
+| Find real photographs in a folder (vs illustration, painting, 3D render, anime, graphics) | `photo DIR --move-to DIR/photos --exclude DIR/other` (dry run until `--apply`; `--undo <manifest>`; camera EXIF is a yes; the rest needs rung 3: `PHW_TORCH_PYTHON` = a Python with torch + transformers, CLIP ViT-L/14) | |
 | Show the change | `sheet` (before/after), `diff` (heatmap and numbers); `diff --ink --align 4` for two revisions of a drawing, scan or document (red removed, blue added, counts and boxes) | |
 | Raster to vector | `trace --kind logo\|icon\|line\|photo\|pixel\|centreline`, then `vcheck`, `simplify`, `export` | [vectorize.md](../../references/vectorize.md), [vector-formats.md](../../references/vector-formats.md) |
 | "Can photowright do X like Photoshop?" | `explain <term>` | [photoshop-feature-map.md](../../references/photoshop-feature-map.md) |
