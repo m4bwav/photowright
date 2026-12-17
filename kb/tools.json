@@ -1493,5 +1493,20 @@
   "checked": "2026-11-18",
   "source": "https://github.com/UCB-BioE-Anderson-Lab/lineart-trace",
   "notes": "not on PyPI; install from git+https...@v0.2.0; photowright-lab/lineart-venv exists but is empty; bake-off vs phw trace --kind centreline not run"
+ },
+ {
+  "name": "CLIP ViT-L/14 (openai/clip-vit-large-patch14)",
+  "kind": "zero-shot image classifier (photo vs art)",
+  "code_licence": "Apache-2.0 (transformers)",
+  "weights_licence": "MIT (openai/CLIP repo LICENSE; the HF card carries no licence tag)",
+  "needs_account_key_or_gate": false,
+  "output_sellable": true,
+  "install_size": "1.7 GB weights + torch",
+  "rung": 3,
+  "default_ok": true,
+  "on_disk_here": true,
+  "checked": "2026-12-17",
+  "source": "https://github.com/openai/CLIP",
+  "notes": "phw photo rung 3 via photo_clip.py in PHW_TORCH_PYTHON (here the ComfyUI venv); ~4 files/s on the RTX 5060 Ti including file reads"
  }
 ]
