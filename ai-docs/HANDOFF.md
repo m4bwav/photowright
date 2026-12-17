@@ -1,5 +1,7 @@
 # HANDOFF: photowright
 
+2026-12-17 (pixelart session): 0.31.0/0.31.1 add `phw pixelart`. D:/Backgrounds sorted: 168 files in D:/Backgrounds/pixel art (manifest pixelart-moves.json there; 20 false 1x hits returned, listed under returned_2026_12_17). A rescan with the fixed block-size rule was started at the session's end and only adds hits; if its count is not in a later log entry, re-run `phw pixelart D:/Backgrounds --move-to "D:/Backgrounds/pixel art" --apply`. Known false positives left in the folder: large B&W ink drawings and a few flat graphics saved at 2x (about 1 in 4). Next sessions: ai-docs/plans/2026-12-17-pixelart-techniques-continue-prompt.md (pixelwright harvest) and ai-docs/plans/2026-12-17-photo-detect-continue-prompt.md (photo sorter). Nothing waits on Mark.
+
 2026-11-20 (technique harvest, not a chain session): 0.27.0 adds `phw camraw SRC --match REF [--amount A] [--sliders ...]`, Camera Raw sliders fitted to a reference look from arXiv:2610.36896 (notes: ai-docs/notes/bakeoff/camraw-match-2026-11-20.md). Nothing waits on Mark.
 
 2026-11-20 (technique harvest, not a chain session): 0.26.0 adds `phw drift ROUND0 ROUND1 ... [--mask] [--global] [--prev] [--limit-de 4]`, the multi-round edit drift meter from arXiv:2611.06741 (notes: ai-docs/notes/bakeoff/drift-tailsteer-2026-11-20.md). comfyui-gen gained the matching rule (run drift after each Klein edit round). Nothing waits on Mark.
