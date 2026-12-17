@@ -25,7 +25,8 @@ EXTS = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif", ".bmp", ".tif", ".tif
 CROP = 768          # analyse at most this many px per side (centre crop, full resolution: no resampling)
 MAX_K = 16
 FRAC_MIN = 0.15     # share of edge-profile power in one period's peak that counts as a grid
-NATIVE_MAX = 1024    # long edge above this: only the upscaled (grid) test can say yes
+NATIVE_MAX = 512     # long edge above this: only the upscaled (grid) test can say yes. 1x art above it was
+                     # nearly all ink drawings, comics and flags in a 32k-wallpaper run (2026-12-17)
 
 
 def _frames(im, n=4):
@@ -180,6 +181,8 @@ def score_array(a, full_size=None):
     s = 0.40 * _colour_term(colours) + 0.30 * hardness + 0.30 * min(1.0, equal / 0.6)
     if hardness < 0.6:                                 # soft steps everywhere: anti-aliased or painted
         s *= 0.6
+    if hardness < 0.85 or colours > 64:               # 1x needs crisp edges and a small palette to count
+        s *= 0.75
     return {"score": round(s * 0.95, 3), "kind": "native", "scale": 1, "grid": round(grid, 3),
             "colours95": colours, "flat": round(equal, 3), "hardness": round(hardness, 3)}
 
@@ -236,7 +239,8 @@ def scan(folder, threshold=0.75, recursive=True, exclude=()):
         except Exception as e:  # noqa: BLE001 - a bad file is reported, the rest finish
             r = {"score": 0.0, "kind": "error", "error": str(e)[:200]}
         r["path"] = str(p)
-        r["hit"] = r["score"] >= threshold
+        r["score"] = float(r["score"])
+        r["hit"] = bool(r["score"] >= threshold)
         rows.append(r)
     return rows
 
@@ -262,7 +266,7 @@ def cmd_pixelart(a):
                                                           [move_to] if move_to else [])]
         else:
             r = score_file(t)
-            r.update(path=str(t), hit=r["score"] >= a.threshold, root=str(t.parent))
+            r.update(path=str(t), hit=bool(r["score"] >= a.threshold), root=str(t.parent))
             rows.append(r)
     hits = [r for r in rows if r["hit"]]
     moves = []

@@ -7,6 +7,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261217-2 · 2026-12-17 · 0.31.1: `pixelart` 1x route tightened; report JSON fixed
+because: the first full run over a 32k-wallpaper folder moved 188 files; a sheet showed the 20 that came through the 1x route were nearly all ink drawings, comics, flags and op-art, and `--report` crashed on numpy bools after the moves.
+files: scripts/phw/pixelart.py, .claude-plugin/plugin.json, scripts/phw/core.py.
+1x art now needs a long edge of 512 px or less, edge hardness 0.85+ and 64 or fewer colours for full score; scores and hit flags are plain floats and bools. The 20 were moved back. Known gap: large black-and-white ink drawings saved at 2x still pass (they really are a clean 2x grid with few colours); a later pass could look for the staircase line steps that pixel art has and inked lines lack.
+
 ### C-20261217-1 · 2026-12-17 · 0.31.0: `pixelart` finds pixel art in a folder and can move it aside
 because: Mark wanted the pixel art in a 32k-file wallpaper folder sorted out so pixelwright can study its techniques.
 files: scripts/phw/pixelart.py, scripts/phw/__init__.py, tests/test_phw28.py, skills/photowright/SKILL.md, .claude-plugin/plugin.json.
