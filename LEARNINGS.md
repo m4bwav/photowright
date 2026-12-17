@@ -17,3 +17,6 @@ Procedural lessons for [skills/photowright/SKILL.md](skills/photowright/SKILL.md
 - ImageMagick November 2026 advisories fixed in 7.1.2-35 (Windows policy bypass mixing / and \, raw decoder DoS, XMP resource limit). If phw shells out to ImageMagick, require 7.1.2-35+.
 - libvips 8.18 (Dec 2025): UltraHDR gain-map load/save, camera RAW via libraw, Oklab colourspace.
 - VTracer 1.0.0-alpha.4 (VTracer 2 engine) is out; check the phw subprocess wrapper still works with it.
+
+### L-20261217-photo · 2026-12-17 · helper scripts in scripts/phw/ shadow third-party packages
+A script run as `python scripts/phw/x.py` gets scripts/phw/ on sys.path, and scripts/phw/kernels.py then hides the `kernels` package that transformers 5 imports (ImportError on a relative import). Helpers meant for another interpreter must drop their own folder from sys.path first (photo_clip.py does). Wallpaper folders keep camera EXIF on only ~0.5% of files, so photo detection there rests on rung 3.
