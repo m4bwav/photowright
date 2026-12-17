@@ -35,6 +35,7 @@ Every result lists the rung and tool used for each step (`used`). Report it in o
 | Geometry and merge: warp, perspective, upscale, stack, panorama, wall texture from 360 panoramas | `warp`, `perspective`, `upscale`, `stack`, `stitch`, `facade` | [transform-merge.md](../../references/transform-merge.md), [upscale-restore.md](../../references/upscale-restore.md) |
 | Layers, PSD, ORA, blend modes, text, shadows | `layers <recipe>`, `open` | [layered-formats.md](../../references/layered-formats.md): read before building or opening a PSD |
 | Many files at once | `batch` (dry run until `--apply`), `run` to replay a recipe | |
+| Find pixel art in a folder (stills, animated GIF/WebP; upscaled by whole or fractional factors, or 1x) | `pixelart DIR --move-to DIR/pixel-art` (dry run until `--apply`; `--undo <manifest>`; `--report r.json` keeps every score) | |
 | Show the change | `sheet` (before/after), `diff` (heatmap and numbers); `diff --ink --align 4` for two revisions of a drawing, scan or document (red removed, blue added, counts and boxes) | |
 | Raster to vector | `trace --kind logo\|icon\|line\|photo\|pixel\|centreline`, then `vcheck`, `simplify`, `export` | [vectorize.md](../../references/vectorize.md), [vector-formats.md](../../references/vector-formats.md) |
 | "Can photowright do X like Photoshop?" | `explain <term>` | [photoshop-feature-map.md](../../references/photoshop-feature-map.md) |
@@ -60,7 +61,7 @@ Every result lists the rung and tool used for each step (`used`). Report it in o
 ## Scope edges
 
 - Judging, ranking or critiquing an image, or "which is better": artwright. Photowright can make the sheet that artwright judges.
-- Pixel art, sprites, grid snapping, palettes: pixelwright (and artwright-pixel to measure). A `--kind pixel` trace of existing pixel art is fine here.
+- Pixel art, sprites, grid snapping, palettes: pixelwright (and artwright-pixel to measure). A `--kind pixel` trace of existing pixel art, and `pixelart` to find it in a folder, are fine here.
 - A logo or brand mark from nothing, brand palettes: brandwright. Tracing an existing logo is here.
 - A new image from a prompt, inpainting with a diffusion model: comfyui-gen. Removing an object with content-aware fill is here.
 - 3D models: polywright. Video: cinewright.
