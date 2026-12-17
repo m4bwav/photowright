@@ -7,7 +7,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
-Nothing yet.
+### C-20261217-1 · 2026-12-17 · 0.31.0: `pixelart` finds pixel art in a folder and can move it aside
+because: Mark wanted the pixel art in a 32k-file wallpaper folder sorted out so pixelwright can study its techniques.
+files: scripts/phw/pixelart.py, scripts/phw/__init__.py, tests/test_phw28.py, skills/photowright/SKILL.md, .claude-plugin/plugin.json.
+Signals: edge energy piling up on an integer k-grid (k 2-16), or a Fourier peak in the edge profile for fractional scales (2.5x); block purity (near-equal neighbour share against the 1 - 1/k floor nearest-neighbour scaling guarantees) rejects screentone; edge hardness rejects JPEG 8x8 tiles and smooth upscales; colour count at art resolution; 1x art only below 1024 px. Animated GIF/WebP: up to 4 frames, best kept. Calibrated on 600 real wallpapers: hits 0.82-1.0, best false positive 0.66, default threshold 0.75. Moves keep subfolders, write pixelart-moves.json, `--undo` restores. Block size: the largest k within 90% of the best grid score (divisors of the true size catch every edge too). pixelwright 1.33.0 carries the same detector as `pxw.py find` with native-pixel study copies.
 
 ## Released
 
