@@ -12,6 +12,7 @@ origin/main; never switch a shared clone. Each repo's AGENTS.md rules apply.
    no file names, images or paths from it in any repo.
 
 ## Order of work
+0. Coverage first (harvestwright L-091): `hw.py coverage "D:/Backgrounds" --read <the detector's extensions>`; any media type not read (videos) gets ffmpeg frames and a look by eye before any verdict. A `left-skip: covered by X` names its side-by-side (L-092).
 1. Look first (harvestwright L-089): `pxw.py find "D:/Backgrounds/pixel art" --study <scratch>/study` (about 15 min:
    run it in the background), then `pxw.py tech <scratch>/study --sheets <scratch>/sheets` and open every sheet,
    or hand them to one fresh agent that opens all of them. Numbers alone missed every motion technique.
