@@ -7,6 +7,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261218-1 · 2026-12-18 · 0.33.0: `pixelart` reads videos
+- because: the 2026-12-17 wallpaper sort skipped all 22 mp4s in the folder (image extensions only); 6 were pixel art (harvestwright L-091).
+- files: scripts/phw/pixelart.py (VIDEO_EXTS, video_frames, `videos` in the result), tests/test_phw_video.py, plugin.json, core.py VERSION
+Videos are read as 4 frames through ffmpeg; codec blur lowers their scores, so every video under the threshold is listed for a look by eye.
+
 ### C-20261217-3 · 2026-12-17 · 0.32.0: `photo` tells real photographs from art and can move them aside
 because: Mark wanted the photographs in a 32k-file wallpaper folder sorted into their own folder.
 files: scripts/phw/photo.py, scripts/phw/photo_clip.py, scripts/phw/__init__.py, tests/test_phw29.py, skills/photowright/SKILL.md, kb/tools.json, .claude-plugin/plugin.json, scripts/phw/core.py.
