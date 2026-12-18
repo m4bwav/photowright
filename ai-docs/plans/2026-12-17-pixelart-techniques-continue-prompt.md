@@ -17,8 +17,8 @@ origin/main; never switch a shared clone. Each repo's AGENTS.md rules apply.
    or hand them to one fresh agent that opens all of them. Numbers alone missed every motion technique.
 2. Work the open `left:` lines in harvest-local/candidates/local-pixelart-motion.md (rain, glitch, dissolve,
    block wipe, relight, scanline glint, smoke billow, stipple particles; compare snow and lightning with the
-   existing `snow`, `flash` and `strike` first). Each is one harvest item: `hw.py --config
-   D:/m4bwa/Claude/Projects/Ai/harvest-local/harvest.config.json start local <id> --title ... --url "local folder"
+   existing `snow`, `flash` and `strike` first). Each is one harvest item: `hw.py start local <id>` (with
+   `--config D:/m4bwa/Claude/Projects/Ai/harvest-local/harvest.config.json` before the command): `start local <id> --title ... --url "local folder"
    --targets pixelwright,artwright,<any other plugin it fits>`, after `hw.py similar`. Move the line to an `- item:`
    line, or mark it `left-skip: <reason>`.
 3. Build each winner as a pixelwright effect with offline tests. Measure it against the real piece (a crop, a
