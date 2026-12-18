@@ -12,23 +12,28 @@ origin/main; never switch a shared clone. Each repo's AGENTS.md rules apply.
    no file names, images or paths from it in any repo.
 
 ## Order of work
-1. Every technique is one harvest item: `hw.py start local <id> --title ... --url "local folder" --targets
-   pixelwright,artwright,<any other plugin it could fit>`. Run `hw.py similar` on each before building.
-2. Measure with pixelwright's own CLI inside the item: `pxw.py find "D:/Backgrounds/pixel art" --study <scratch>/study`,
-   then `pxw.py tech <scratch>/study --md ... --json ...`. Open the best examples on contact sheets and read them.
-3. Open items from the notes: a per-step hue-shift measure along a ramp, to test artwright-pixel's "up to about 20
-   degrees a step" rule against the corpus; GIF frame counts and frame timing (find --study keeps frames, not
-   durations). Build winners as fresh code with offline tests and before/after numbers on held-out pieces.
-4. Close each item with `hw.py done <id> --verdict ... --generalized "<plugin>:<url>,..."` (or "none: reason")
-   naming every plugin the find fits. Version bump, CHANGELOG, PR, merge once checks pass, tag and release, update
-   the installed plugins.
+1. Look first (harvestwright L-089): `pxw.py find "D:/Backgrounds/pixel art" --study <scratch>/study` (about 15 min:
+   run it in the background), then `pxw.py tech <scratch>/study --sheets <scratch>/sheets` and open every sheet,
+   or hand them to one fresh agent that opens all of them. Numbers alone missed every motion technique.
+2. Work the open `left:` lines in harvest-local/candidates/local-pixelart-motion.md (rain, glitch, dissolve,
+   block wipe, relight, scanline glint, smoke billow, stipple particles; compare snow and lightning with the
+   existing `snow`, `flash` and `strike` first). Each is one harvest item: `hw.py start local <id>` (with
+   `--config D:/m4bwa/Claude/Projects/Ai/harvest-local/harvest.config.json` before the command): `start local <id> --title ... --url "local folder"
+   --targets pixelwright,artwright,<any other plugin it fits>`, after `hw.py similar`. Move the line to an `- item:`
+   line, or mark it `left-skip: <reason>`.
+3. Build each winner as a pixelwright effect with offline tests. Measure it against the real piece (a crop, a
+   tuned half and a held-out half) and against the nearest existing effect. Look at a contact sheet of the result
+   before calling it done.
+4. Before each merge, run `hw.py check <id> --final` on the branch (L-088): provenance in the first 40 lines, a
+   `rev:` line, and the independent line. Close each item with `hw.py done <id> --verdict ... --generalized "..."`.
+   Then version bump, CHANGELOG, PR, merge once checks pass, tag and release.
 
 ## Stop points and hand-over
 - Decisions for Mark go on an askwright page with a best guess applied; keep working. Status: waiting items are
   skipped, not waited on.
 - Nothing waits on Mark: releases of these plugins are pre-approved; publishing to a registry still needs his go-ahead.
-- Keep going through every item in the same conversation; do not hand over after one. Stop when every open item from
-  the notes has a `done` verdict.
+- Keep going through every item in the same conversation; do not hand over after one. Stop when `hw.py leftovers` shows no open
+  `left:` line for this source and every item has a `done` verdict.
 - At the end: run the evergreen-wrapup, update pixelwright's ai-docs/HANDOFF.md with what shipped and what is left,
   run `chain.py check` on this prompt, and print the same one-line start command:
   `Execute D:/m4bwa/Claude/Projects/Ai/photowright/ai-docs/plans/2026-12-17-pixelart-techniques-continue-prompt.md`
