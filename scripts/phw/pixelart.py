@@ -21,7 +21,10 @@ from PIL import Image, ImageSequence
 
 from . import core
 
-EXTS = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
+VIDEO_EXTS = {".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi"}
+EXTS = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif", ".bmp", ".tif", ".tiff"} | VIDEO_EXTS
+# Videos are read as 4 frames through ffmpeg. A 2026-12 sort skipped all 22 videos in a folder; 6 were pixel art.
+# Codec blur lowers their scores, so the summary lists every video under the threshold for a look by eye.
 CROP = 768          # analyse at most this many px per side (centre crop, full resolution: no resampling)
 MAX_K = 16
 FRAC_MIN = 0.15     # share of edge-profile power in one period's peak that counts as a grid
@@ -211,7 +214,39 @@ def _colour_term(c):
     return float(1 - (np.log2(c) - 5) / 4)
 
 
+def video_frames(path, n=4):
+    """n RGB frames spread over a video, via ffmpeg/ffprobe on PATH."""
+    import subprocess
+    import tempfile
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        raise RuntimeError("video needs ffmpeg and ffprobe on PATH")
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True).stdout.strip()
+    dur = float(out) if out.replace(".", "", 1).isdigit() else 1.0
+    frames = []
+    with tempfile.TemporaryDirectory() as td:
+        for i in range(n):
+            o = Path(td, f"f{i}.png")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{dur * (i + 0.5) / n:.3f}", "-i", str(path),
+                            "-frames:v", "1", str(o)], capture_output=True)
+            if o.exists():
+                with Image.open(o) as im:
+                    frames.append(im.convert("RGB"))
+    if not frames:
+        raise RuntimeError("ffmpeg read no frames")
+    return frames
+
+
 def score_file(path):
+    if Path(path).suffix.lower() in VIDEO_EXTS:
+        best = None
+        frs = video_frames(path)
+        for fr in frs:
+            r = score_array(fr, fr.size)
+            if best is None or r["score"] > best["score"]:
+                best = r
+        best.update(frames=len(frs), video=True)
+        return best
     with Image.open(path) as im:
         frames = getattr(im, "n_frames", 1)
         best = None
@@ -291,14 +326,18 @@ def cmd_pixelart(a):
     summary = {"scanned": len(rows), "hits": len(hits), "errors": sum(r["kind"] == "error" for r in rows),
                "threshold": a.threshold, "moved" if a.apply else "would_move": len(moves),
                "seconds": round(time.time() - t0, 1)}
+    videos = [r["path"] for r in rows if r.get("video") and not r["hit"]]
+    if videos:
+        summary["videos_to_look_at"] = len(videos)
     shown = hits if len(rows) > 1 else rows
     if a.json or a.json_sub:
         if a.json_sub:
             a.json = True
-        return {"command": "pixelart", "summary": summary, "hits": shown}
+        return {"command": "pixelart", "summary": summary, "hits": shown, "videos": videos}
     return {"command": "pixelart", "summary": summary,
             "hits": {f"{i + 1:>4}": f"{r['score']:.2f} {r['kind']} x{r.get('scale', 1)} {r['path']}"
-                     for i, r in enumerate(shown)}}
+                     for i, r in enumerate(shown)},
+            "videos (codec blur lowers scores: look by eye)": videos}
 
 
 def add_commands(sub, edit=None):
