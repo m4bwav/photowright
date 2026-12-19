@@ -19,3 +19,10 @@ The sourced research lives in [references/](references/) (13 files, checked 2026
 - Sources: https://doi.org/10.1145/3799902.3811211
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · CropReward: A Human-Preference Benchmark and Reward Model for Aesthetic Image Cropping
+- Summary: Human-preference benchmark and reward model for aesthetic crops; IoU and generic aesthetic scores track human choice poorly. For photowright: score crop suggestions with a preference model, not IoU.
+- Track: subject
+- Sources: https://arxiv.org/abs/2610.34221
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
