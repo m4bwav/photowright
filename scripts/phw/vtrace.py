@@ -4,13 +4,14 @@ Rungs:
   pixel        1 own pixel-exact tracer: grid detection, boundary loops on the pixel-corner lattice,
                  collinear runs merged; exact squares, one even-odd path per colour
   logo, icon,  2 VTracer (MIT, pip install vtracer), always in a SUBPROCESS: the 0.6.15 binding
-  line, photo    segfaults with colormode=binary and mode=none (Windows, Python 3.14)
+  line, photo    segfaults with colormode=binary and mode=none (Windows, Python 3.14). The 1.x binding
+                 dropped convert_image_to_svg_py for Config/convert_file; VT_CODE speaks both
                1 own region tracer with holes: palette or k-means labels, lattice boundary loops
                  (outer and hole loops, hierarchy by orientation), even-odd fill, corner split and
                  least-squares cubic fit. Written from published papers (Selinger 2003 describes the
                  lattice walk; Schneider 1990 the fit); GPL Potrace source was never read.
   centreline   1 own Zhang-Suen thinning (1984) | 2 scikit-image skeletonize; then graph walk and fit
-  vtracer1     2 VTracer 1.x CLI (MIT, prebuilt, alpha), opt-in --backend vtracer1 via PHW_VTRACER or
+  vtracer1     2 VTracer 1.x CLI (MIT, prebuilt; 1.0.0 since 2026-11-30), opt-in --backend vtracer1 via PHW_VTRACER or
                  PATH; photo uses --preset poster (2026-11-17 bake-off: 0.884 vs 0.840 overlap)
   external     potrace CLI (GPL) and Inkscape object-trace (GPL), optional, never bundled
 """
@@ -32,8 +33,19 @@ from . import core, vector as V
 from .core import probe, rung_max
 
 KINDS = ("logo", "icon", "line", "photo", "pixel", "centreline")
-VT_CODE = ("import sys,json,vtracer;"
-           "vtracer.convert_image_to_svg_py(sys.argv[1],sys.argv[2],**json.loads(sys.argv[3]))")
+VT_CODE = """
+import json, sys, vtracer
+src, dst, o = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+if hasattr(vtracer, "convert_image_to_svg_py"):      # 0.6.x
+    vtracer.convert_image_to_svg_py(src, dst, **o)
+else:                                                # 1.x: Config; colormode became clustering
+    if "colormode" in o:
+        o["clustering"] = {"color": "color-cluster", "binary": "bw"}.get(o["colormode"], o["colormode"])
+        del o["colormode"]
+    if o.get("mode") == "none":
+        o["mode"] = "pixel"
+    vtracer.Config(**o).convert_file(src, dst)
+"""
 OWN_K = {"logo": 8, "icon": 12, "line": 4, "photo": 32}   # photo 32: 0.804 (16: 0.783, 24: 0.799, 40: 0.798)
 
 
@@ -442,7 +454,8 @@ def run_vtracer(img, opts, timeout=180):
         except subprocess.TimeoutExpired:
             return None, f"vtracer timed out after {timeout} s"
         if r.returncode or not pout.exists():
-            return None, f"vtracer exited {r.returncode} (the binding crashed; options {opts})"
+            why = (r.stderr or "").strip().splitlines()
+            return None, f"vtracer exited {r.returncode} ({why[-1][-200:] if why else 'the binding crashed'}; options {opts})"
         doc = V.read_svg(pout)
     return doc, None
 
@@ -615,7 +628,7 @@ core.DOCTOR_GROUPS.append(lambda: {
     "trace pixel": (1, "own pixel-exact tracer"),
     "trace logo/icon/line/photo": (2, "VTracer in a subprocess") if vtracer_ok() else (1, "own region tracer with holes"),
     "trace centreline": (2, "scikit-image skeletonize") if probe("skimage.morphology") else (1, "own Zhang-Suen thinning"),
-    "trace --backend vtracer1": (2, "VTracer 1.x CLI") if find_vtracer1() else (0, "VTracer 1.x CLI not found (optional, alpha)"),
+    "trace --backend vtracer1": (2, "VTracer 1.x CLI") if find_vtracer1() else (0, "VTracer 1.x CLI not found (optional)"),
     "trace --backend potrace": (2, "potrace CLI") if find_potrace() else (0, "potrace not installed (optional, GPL)"),
     "trace --backend inkscape": (2, "Inkscape object-trace") if V.inkscape() else (0, "Inkscape not found (optional, GPL)"),
 })

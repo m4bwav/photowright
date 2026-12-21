@@ -49,6 +49,7 @@ Probe pattern: `Get-Command <exe>` / `where.exe <exe>`, then also check default 
 - Licence: ImageMagick License (Apache-2.0-style, permissive). https://imagemagick.org/script/license.php
 - Adds: 200+ formats, `-compose` blend modes (incl. Photoshop-style ones), distortions, `-fx` expressions, Hald CLUT (`-hald-clut`), `-clut`, montage, text, PSD read/write layers, Q16-HDRI float build.
 - Call: IM7 `magick in.png -resize 50% out.png`. Probe `magick -version`. Install ~80-120 MB (Q16-HDRI x64 installer).
+- Version floor: 7.1.2-38 (2026-12-13) fixes ten advisories, among them endless loops in the FITS, VICAR, HDR and MVG decoders and two policy bypasses; 7.1.2-37 fixed ten more a week earlier. Older builds should not open files from strangers. https://github.com/ImageMagick/ImageMagick/security/advisories
 - Windows traps: never call bare `convert` (that is `C:\Windows\System32\convert.exe`, the FAT-to-NTFS disk tool); always `magick`. `%` in `-resize 50%` needs `%%` in .bat files. Ghostscript needed separately for PDF/EPS. Policy.xml may block some coders.
 
 ### G'MIC - not installed

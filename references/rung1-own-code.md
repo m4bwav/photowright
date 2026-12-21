@@ -2,6 +2,8 @@
 
 Checked 2026-11-16. Machine: Windows 11, Python 3.14.6, Pillow 12.3.0, NumPy 2.5.2 (also present: OpenCV 5.0.0, scikit-image 0.26.0, SciPy 1.18.1, which count as rung 2).
 
+Pillow 13.0.0 (2026-10-16) fixes two critical memory bugs (stale image storage after mode changes; a JPEG decoder overflow) and about 40 others in the JPEG, TIFF, PDF, GIF and EPS code, and drops Python 3.10. Use 13.0.0 or newer when the images come from strangers. Its removals (`fromarray` with a mode that changes the data type, `Image._show`, `IFD.Makernote`) were checked against `scripts/phw/` by reading: none is used. https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html
+
 ## What each layer does alone
 
 - **stdlib**: no pixel decoding; `zlib` (enough to write a PNG by hand) and `colorsys` (RGB/HSV/HLS per pixel, slow). Good for file handling, JSON recipes, `.cube` parsing. https://docs.python.org/3/library/colorsys.html

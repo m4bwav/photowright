@@ -14,12 +14,14 @@ within 24 (max channel) of the source; test images are the bake-off set (ai-docs
   DXF and its PNG matches the own render-back (>= INK_MIN), skipped with a message when not found.
 """
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
 import warnings
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -128,6 +130,31 @@ class TestTrace(unittest.TestCase):
         self.assertTrue(doc["shapes"])  # this process survived; either vtracer worked or the fallback ran
         if any("crashed" in n for n in doc["notes"]):
             self.assertEqual(used.rung(), 1)
+
+    def test_vtracer_1x_binding(self):
+        """vtracer 1.x has no convert_image_to_svg_py: the subprocess must use Config, with the 0.6 option
+        names mapped. A stand-in module with 1.0.0's Config keywords (its vtracer.pyi) takes the wheel's place."""
+        fake = '''class Config:
+    def __init__(self, clustering="color-cluster", hierarchical="stacked", mode="spline",
+                 filter_speckle=4, color_precision=6, layer_difference=16, corner_threshold=60,
+                 length_threshold=4.0, max_iterations=10, splice_threshold=45, path_precision=2):
+        assert clustering in ("color-cluster", "bw", "watershed"), clustering
+        assert mode in ("pixel", "polygon", "spline"), mode
+    def convert_file(self, src, dst):
+        open(dst, "w").write('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
+                             '<path d="M0 0 L64 0 L64 64 L0 64 Z" fill="#c80000"/></svg>')
+'''
+        img = Image.new("RGB", (64, 64), (200, 0, 0))
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "vtracer.py").write_text(fake, encoding="utf-8")
+            with mock.patch.dict(os.environ, {"PYTHONPATH": td}):
+                for opts in ({}, {"mode": "none", "colormode": "binary", "filter_speckle": 2}):
+                    doc, err = T.run_vtracer(img, opts)
+                    self.assertIsNone(err)
+                    self.assertEqual(len(doc["shapes"]), 1)
+                doc, err = T.run_vtracer(img, {"no_such_option": 1})
+                self.assertIsNone(doc)
+                self.assertIn("no_such_option", err)
 
     def test_vtracer1_backend(self):
         """Opt-in VTracer 1.x CLI: photo with --preset poster beats the 0.6.15 default (0.84) on the bake-off

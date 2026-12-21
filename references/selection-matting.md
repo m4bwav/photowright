@@ -21,6 +21,7 @@ Pipeline: a model gives the coarse mask, erode/dilate gives a trimap, a matting 
 |---|---|---|---|---|
 | SAM 2.1 (click/box) | Apache-2.0 | Apache-2.0, ungated | YES, click and box selection | https://github.com/facebookresearch/sam2 , https://huggingface.co/facebook/sam2.1-hiera-large |
 | BiRefNet (subject cut-out) | MIT | MIT, ungated | YES, default cut-out | https://github.com/ZhengPeng7/BiRefNet , https://huggingface.co/ZhengPeng7/BiRefNet |
+| BiRefNet-V2 (Dec 2026) | MIT | MIT plus Meta's DINOv3 License for the embedded backbone; commercial use allowed with use restrictions; ungated | NO, not yet: benchmark weights only (DIS, COD, HRSOD). The author says the v1 general-use weights "remain the ones to use in applications" until general V2 weights exist. ComfyUI core loads it from v0.48.0 with the same two nodes | https://github.com/ZhengPeng7/BiRefNet-V2 , https://arxiv.org/abs/2611.11272 , https://huggingface.co/Comfy-Org/BiRefNet-v2 |
 | ViTMatte (trimap matting, hair) | MIT | Apache-2.0 on HF | YES, hair refine | https://github.com/hustvl/ViTMatte , https://huggingface.co/hustvl/vitmatte-small-composition-1k |
 | U2-Net / rembg | Apache-2.0 / MIT | U2-Net Apache-2.0 | YES, light CPU fallback | https://github.com/xuebinqin/U-2-Net , https://github.com/danielgatis/rembg |
 | IS-Net / DIS | Apache-2.0 | Apache-2.0 (repo) | YES | https://github.com/xuebinqin/DIS |
