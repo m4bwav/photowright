@@ -2,16 +2,79 @@
 
 Findings that back [skills/photowright/SKILL.md](skills/photowright/SKILL.md). Changes they caused are logged in [CHANGELOG.md](CHANGELOG.md); procedural lessons live in [LEARNINGS.md](LEARNINGS.md); test runs in [TESTS.md](TESTS.md); schedule and state in `evergreen.json`. Protocol: [MAINTENANCE.md](MAINTENANCE.md).
 
-Topic: image editing tools (Photoshop features and free equivalents), matting and restore models, raster-to-vector tracers, vector and layered file formats. Tier `moderate`. Last refresh 2026-11-17; next due 2026-12-17.
+Topic: image editing tools (Photoshop features and free equivalents), matting and restore models, raster-to-vector tracers, vector and layered file formats. Tier `moderate`. Last refresh 2026-12-21; next due date in `evergreen.json`.
 
 ## Current understanding
 
-The sourced research lives in [references/](references/) (13 files, checked 2026-11-16/17) and licence rows in [kb/tools.json](kb/tools.json) (103 rows). This section is the summary a refresh checks.
+The sourced research lives in [references/](references/) (13 files, checked 2026-11-16/17) and licence rows in [kb/tools.json](kb/tools.json) (110 rows). This section is the summary a refresh checks.
 
 - Settled: colour management, linear-light resampling, bit depth and alpha rules R1-R26 ([image-fundamentals.md](references/image-fundamentals.md)); Poisson blending, PatchMatch fill, GrabCut, homography ([retouch-fill.md](references/retouch-fill.md), [selection-matting.md](references/selection-matting.md), [transform-merge.md](references/transform-merge.md)); SVG subset, DXF R12, PDF and EPS ([vector-formats.md](references/vector-formats.md)); PSD and ORA layouts ([layered-formats.md](references/layered-formats.md)).
-- Moving: matting and upscaling models (BiRefNet, Real-ESRGAN and successors, [upscale-restore.md](references/upscale-restore.md)); tracers (VTracer releases, Potrace, AI vectorizers, [vectorize.md](references/vectorize.md)); agent image-editing skills and MCP servers ([prior-art.md](references/prior-art.md)).
+- Moving: matting and upscaling models (BiRefNet v1 is still the general-use default although V2's benchmark weights are out; Real-ESRGAN and successors, [upscale-restore.md](references/upscale-restore.md)); tracers (VTracer 1.0.0 is stable and is what pip installs, with a new Python API; Potrace, AI vectorizers, [vectorize.md](references/vectorize.md)); agent image-editing skills and MCP servers ([prior-art.md](references/prior-art.md)).
 - Licence facts that bite: seam carving left out (Adobe patent flag); copyleft tools only as subprocesses; imagetracerpy and Photopea terms not yet verified at source.
-- Community practice: the everscout `image-editing` beat (built 2026-11-17, not scanned yet).
+- Untrusted files: Pillow 13.0.0 and ImageMagick 7.1.2-38 are the floors ([rung1-own-code.md](references/rung1-own-code.md), [rung2-free-tools.md](references/rung2-free-tools.md)).
+- Community practice: the everscout `image-editing` beat (built 2026-11-17).
+
+## Open questions
+
+- Does stable VTracer 1.0.0 (pip) keep the bake-off's overlap and node counts on logo, icon, line and photo? Only alpha.4's CLI was measured.
+- Is `Config.poster()` through the pip binding a better `photo` default than the 0.6 defaults (0.884 against 0.840 for alpha.4's CLI)?
+- When do BiRefNet-V2's general-use weights appear, and do the DINOv3 use restrictions rule them out as a default?
+- Terms of imagetracerpy and Photopea, still unverified.
+
+## Search plan
+
+Four tracks; every refresh runs at least one query on each, scoped to the time since the last check.
+
+Subject:
+
+- Version sweep first (cheap, and it found the one breaking change of 2026-12-21): the PyPI JSON of Pillow, numpy, opencv-python, scikit-image, vtracer, rembg, pymatting, psd-tools, pillow-heif, rawpy, ezdxf and pyvips; `releases` of visioncortex/vtracer, ImageMagick, libvips and PhotoshopAPI on the GitHub API. Read the changelog of anything that crossed a major version and check it against the call sites in `scripts/phw/`.
+- Security: https://github.com/ImageMagick/ImageMagick/security/advisories and Pillow's release notes (https://pillow.readthedocs.io/en/stable/releasenotes/).
+- Models: `background removal OR matting model <month year>`, the BiRefNet and BiRefNet-V2 READMEs (News section), https://comfyui-wiki.com/news as a lead only. Read the licence of any embedded backbone, not just the repo's tag.
+- Forums and news: https://www.gimp.org/news/ , https://krita.org/en/posts/ , https://inkscape.org/news/ , https://community.adobe.com/ (Photoshop announcements; the helpx release notes answer 403 to scripts), GitHub Discussions of vtracer and psd-tools.
+
+Tooling:
+
+- `photo editing skill` on GitHub, sorted by updated; stars and last push of the projects in [prior-art.md](references/prior-art.md); `photoshop`, `gimp`, `photopea` and `vectorize` in the MCP registry.
+
+Practice:
+
+- `hn.algolia.com/api/v1/search_by_date?query=image editing`; the everscout `image-editing` beat's notes.
+
+Testing:
+
+- `site:arxiv.org image editing agent benchmark locality OR preservation <year>`: what others measure outside the edited region, for `diff` and `drift`.
+
+Noisy: "top background removal tools" listicles, and MCP directories without dates.
+
+## Findings log
+
+### R-20261221-2 · 2026-12-21 · VTracer 1.0.0 is stable on PyPI and drops the call photowright used
+- Summary: VTracer 1.0.0 was released on 2026-11-30 on GitHub and PyPI. Its Python binding has no `convert_image_to_svg_py`; it takes a `Config` and `convert_file`, renames `colormode` to `clustering` and mode `none` to `pixel`. On a machine that ran `pip install vtracer` after that date, every `trace --kind logo|icon|line|photo` would have fallen back to the own tracer with a note blaming a crash. The maintainers list the CPython 3.14 segfault as fixed and `max_colors` as rebuilt on a 3x3 vote. Read from the tagged type stub, binding source and changelog; the 1.0.0 wheel itself was not installed or run.
+- Track: subject
+- Sources: https://pypi.org/project/vtracer/ , https://github.com/visioncortex/vtracer/blob/1.0.0/crates/vtracer-py/vtracer.pyi , https://github.com/visioncortex/vtracer/blob/1.0.0/CHANGELOG.md
+- Magnitude: 0.5
+- Applied: C-20261221-1
+
+### R-20261221-3 · 2026-12-21 · BiRefNet-V2 weights are out, for benchmarks; v1 stays the default cut-out
+- Summary: BiRefNet-V2 (paper 2026-11-08, weights 2026-12-04, ComfyUI core from v0.48.0) lifts max F on DIS-TE1-4 from .896 to .936 with a DINOv3-L backbone. News posts call it the successor to the model ComfyUI ships, but the author's README says only benchmark weights exist and v1's general-use weights remain the ones for applications. The weights carry Meta's DINOv3 License on top of MIT (commercial use allowed, some uses barred). BEN3 (2026-12-01) has the same embedded backbone, and its published scores belong to the unreleased fusion model.
+- Track: subject
+- Sources: https://github.com/ZhengPeng7/BiRefNet-V2 , https://arxiv.org/abs/2611.11272 , https://huggingface.co/pramallc/ben3
+- Magnitude: 0.2
+- Applied: C-20261221-1
+
+### R-20261221-4 · 2026-12-21 · Security floors: Pillow 13.0.0 and ImageMagick 7.1.2-38
+- Summary: Pillow 13.0.0 (2026-10-16) fixes two critical and about 40 lesser holes in decoders photowright relies on; its removals do not touch any call in `scripts/phw/` (checked by reading, not by running on 13). ImageMagick 7.1.2-37 and -38 (2026-12-06 and 12-13) fix twenty more advisories, so the 7.1.2-35 floor in LEARNINGS is out of date. photowright does not call ImageMagick itself.
+- Track: subject
+- Sources: https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html , https://github.com/ImageMagick/ImageMagick/security/advisories
+- Magnitude: 0.3
+- Applied: C-20261221-1
+
+### R-20261221-5 · 2026-12-21 · Tooling, practice and testing sweep
+- Summary: Tooling: nothing that replaces a phw command. AutoTrace 0.40.0 and 0.40.1 (2026-12-11 and 12-12, via beat image-editing) add gradient fills, sub-pixel edges and corner restoring, worth a bake-off if banded gradients ever matter. alisaitteke/photoshop-mcp (1,182 stars) and gimp-mcp (v0.12.0, 2026-12-16) are active; three new photo-editing skills have 0 or 1 stars. libvips 8.19.0, psd-tools 1.28.0 and OpenCV 5.1.0 are out with nothing here to change. GIMP (3.2.8) and Krita (5.3.5) had bug-fix releases only. Practice: no discussion with more than a few comments. Testing: VAO-Bench (1,573 tasks) scores the requested edit, the updates that depend on it and preservation of the rest separately, and tool-using agents did best overall; that is the split `diff` and `drift` already make between the edited and untouched regions. The three failing trigger cases recorded in `evergreen.json` were not a research question: the prompts named no file, and T-20261117-2 and T-20261117-3 had already fixed and re-run them.
+- Track: tooling, practice, testing
+- Sources: https://github.com/autotrace/autotrace/releases , https://github.com/alisaitteke/photoshop-mcp , https://github.com/gimp-mcp/gimp-mcp , https://github.com/libvips/libvips/releases , https://arxiv.org/abs/2610.16444 , https://www.gimp.org/news/ , https://krita.org/en/posts/
+- Magnitude: 0
+- Applied: none
 
 ### R-20261221-1 · 2026-12-21 · Edit rounds that move: worst-corner shift and repainting after lining up (ausboss's Qwen Image 2.1 LoRA cards)
 - Summary: ausboss's Consistency, Outpaint and Restore LoRA cards for Qwen Image 2.1 measure every edit as two numbers: how far the result sits from the original at its worst corner (px), and, after lining the result up, how much of the rest changed (dE > 5, PSNR). Plain Qwen 2.1 restyles came back 24 px off (median, 36 held-out edits) and a moved result cannot be pasted back over its original without doubled edges. `drift` scored colour only, so a moved round read as colour drift and got the advice to composite round 0 back through the mask, the step that doubles edges. `drift` now lines each round up (similarity, coarse to fine from no move) and reports `moved_px`, `aligned_dE76_median` and `repaint_share`; past `--move-px` (2) it advises lining up or redoing the edit at round 0's size instead. Synthetic bench: 23.86 px true move read as 23.86, held-out 14.57 read as 14.53 (scale 0.985 and 0.6 degree turn read as 0.9852 and 0.602); unmoved rounds read 0.2-0.3 px.

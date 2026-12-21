@@ -10,10 +10,10 @@ No existing project does what photowright plans: an agent-first, own-code, comma
 
 | Project | Stars | Last push | Licence | What it does well | Source |
 |---|---|---|---|---|---|
-| alisaitteke/photoshop-mcp | 897 | 2026-11-14 | MIT | Most-starred Photoshop MCP; npx install; layer, text, filter tools | https://github.com/alisaitteke/photoshop-mcp |
+| alisaitteke/photoshop-mcp | 1,182 | 2026-12-21 | MIT | Most-starred Photoshop MCP; npx install; layer, text, filter tools | https://github.com/alisaitteke/photoshop-mcp |
 | mikechambers/adb-mcp | 750 | 2026-07-08 | MIT | UXP plugin + proxy pattern, cross-platform, Photoshop and Premiere; clean tool list to borrow names from | https://github.com/mikechambers/adb-mcp |
 | loonghao/photoshop-python-api-mcp-server | 353 | 2026-10-17 | MIT | Python, COM, Windows only; shows the COM route works from Python | https://github.com/loonghao/photoshop-python-api-mcp-server |
-| gimp-mcp/gimp-mcp | 294 | 2026-11-16 | GPL-3.0 | GIMP 3 plug-in over a socket; layers, selections, filters, arbitrary Python-Fu | https://github.com/gimp-mcp/gimp-mcp |
+| gimp-mcp/gimp-mcp | 354 (v0.12.0) | 2026-12-16 | GPL-3.0 | GIMP 3 plug-in over a socket; layers, selections, filters, arbitrary Python-Fu | https://github.com/gimp-mcp/gimp-mcp |
 | libreearth/gimp-mcp | 126 | 2025-03-18 | GPL-3.0 | Older GIMP bridge; open, resize, crop, text, batch resize | https://github.com/libreearth/gimp-mcp |
 | attalla1/photopea-mcp-server | 55 | 2026-11-03 | MIT | Photopea in a browser over WebSocket; exposes a run-script tool; free PSD round-trips without Adobe | https://github.com/attalla1/photopea-mcp-server |
 

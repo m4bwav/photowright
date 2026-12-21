@@ -17,7 +17,7 @@ Outcome: the user's image, edited or traced, written to a new file (never over t
 Run `PHW doctor` once per machine. It lists what is installed and which rung each feature uses:
 
 1. Own code: Python, Pillow, NumPy. Always there; every feature has a rung-1 path or refuses with a reason.
-2. Free, unrestricted tools: OpenCV, scikit-image, SciPy, VTracer (in a subprocess), Potrace, Inkscape, GIMP.
+2. Free, unrestricted tools: OpenCV, scikit-image, SciPy, VTracer (0.6.x or 1.x, in a subprocess), Potrace, Inkscape, GIMP.
 3. Open-weight local models (matting, upscaling) when installed.
 4. Photoshop: optional, documentation only ([references/photoshop-bridge.md](../../references/photoshop-bridge.md)). Never required, never suggested as the first route.
 

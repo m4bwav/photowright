@@ -7,6 +7,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-1 · 2026-12-21 · `trace` works with VTracer 1.x from pip; version floors and BiRefNet-V2 noted
+- because: R-20261221-2, R-20261221-3, R-20261221-4 in [RESEARCH.md](RESEARCH.md)
+- files: scripts/phw/vtrace.py (VT_CODE, run_vtracer), tests/test_phw4.py (test_vtracer_1x_binding), skills/photowright/SKILL.md (Step 0), references/vectorize.md, references/selection-matting.md, references/rung1-own-code.md, references/rung2-free-tools.md, references/prior-art.md, kb/tools.json, RESEARCH.md (Search plan and Open questions added)
+
+VTracer 1.0.0 has no `convert_image_to_svg_py`, so the subprocess now uses `Config` when the old call is missing and maps the 0.6 option names. A failed run reports the binding's own last error line instead of always saying it crashed. BiRefNet v1 stays the cut-out default.
+
 ### C-20261218-1 · 2026-12-18 · 0.33.0: `pixelart` reads videos
 - because: the 2026-12-17 wallpaper sort skipped all 22 mp4s in the folder (image extensions only); 6 were pixel art (harvestwright L-091).
 - files: scripts/phw/pixelart.py (VIDEO_EXTS, video_frames, `videos` in the result), tests/test_phw_video.py, plugin.json, core.py VERSION

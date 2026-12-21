@@ -18,8 +18,8 @@ Checked 2026-11-16. Every claim carries its source. "Unverified" marks what was 
 | Tool | Licence | Strengths | Source |
 |---|---|---|---|
 | Potrace 1.16 | GPL-2.0+ (commercial licence sold separately) | best smooth curves for one-colour art; SVG/PDF/EPS/DXF out | https://potrace.sourceforge.net/ |
-| VTracer 0.6.x | **MIT** (LICENSE file read; GitHub API spdx MIT) | colour images, stacked/cutout, spline/polygon/pixel modes, fast Rust; `pip install vtracer` wheel 0.84 MB (0.6.15 win_amd64 cp314, measured) | https://github.com/visioncortex/vtracer |
-| AutoTrace | programs GPL-2.0, `libautotrace` LGPL-2.1+ (README read) | centreline mode, colour, DXF/EPS/SVG out | https://github.com/autotrace/autotrace |
+| VTracer 0.6.x and 1.x | **MIT** (LICENSE file read; GitHub API spdx MIT; the 1.0.0 package on PyPI says MIT OR Apache-2.0) | colour images, stacked/cutout, spline/polygon/pixel modes, fast Rust; `pip install vtracer` wheel 0.84 MB (0.6.15 win_amd64 cp314, measured) | https://github.com/visioncortex/vtracer |
+| AutoTrace | programs GPL-2.0, `libautotrace` LGPL-2.1+ (README read) | centreline mode, colour, DXF/EPS/SVG out; 0.40.x (Dec 2026) adds whole-image linear gradient fills, sub-pixel edges and corner restoring (not measured here) | https://github.com/autotrace/autotrace |
 | ImageTracer.js | Unlicense / public domain (LICENSE read) | simple readable algorithm with built-in quantization; free to port | https://github.com/jankovicsandras/imagetracerjs |
 | imagetracerpy | public domain per author (no licence file found by GitHub API; unverified) | pure Python port; slow | https://github.com/jankovicsandras/imagetracerpy |
 | Inkscape Trace Bitmap | GPL-2.0+ | Potrace inside, multiscan colour, Pixel art tab (libdepixelize) | https://inkscape.org/doc/tutorials/tracing/tutorial-tracing.html |
@@ -69,6 +69,10 @@ Verdict: classic tracers win for cutter and laser files; AI is for "redraw as a 
 
 potrace: no. vtracer CLI: no; `import vtracer`: no (wheel downloadable). autotrace: no. inkscape: no (not on PATH).
 Update 2026-11-17: vtracer 0.6.15 pip-installed; Inkscape 1.4.4 at C:/Program Files/Inkscape/bin/inkscape.com (not on PATH); its CLI action `object-trace:{scans},{smooth},{stack},{remove_background},{speckles},{smooth_corners},{optimize}` traces from the command line (phw trace --backend inkscape). Measured results of the built tracers: ai-docs/log.md, 2026-11-17 batch 4.
+
+## VTracer 1.0.0 is stable (checked 2026-12-21)
+
+VTracer 1.0.0 came out on 2026-11-30, on GitHub and on PyPI, so `pip install vtracer` now gives 1.x (https://pypi.org/project/vtracer/). The 1.x Python binding has no `convert_image_to_svg_py`: it takes a `Config` object and `convert_file`, `colormode` became `clustering` (`color-cluster`, `bw`, `watershed`) and mode `none` became `pixel` (https://github.com/visioncortex/vtracer/blob/1.0.0/crates/vtracer-py/vtracer.pyi). `phw trace` speaks both bindings, and `--vt-opts` accepts the old names on either. New since the bake-off: `max_colors` picks its palette by a 3x3 vote, so anti-aliased blends take no slot; `simplify` re-fits curves with fewer cubics; the CPython 3.14 segfault is reported fixed (https://github.com/visioncortex/vtracer/blob/1.0.0/CHANGELOG.md). The stable release has not been run against the bake-off set here.
 
 ## VTracer 1.0 and open-vectorizer (bake-off 2026-11-17)
 
