@@ -15,6 +15,7 @@ local patch (the intended edit):
   composite back; an unmoved round, the blur-and-cast chain and an identical round stay under the move limit;
   a move plus a colour cast trips both; --no-geometry leaves the old output.
 """
+# harvestwright: ausboss-hf https://huggingface.co/ausboss tier - 2026-12-21 (DriftGeometry)
 import io
 import json
 import sys

@@ -20,6 +20,7 @@ drift  a chain of edit rounds scored against round 0 (or the previous round): me
        After the measurements on ausboss's Qwen Image 2.1 Consistency and Outpaint LoRA cards (Hugging Face,
        read 2026-12-21): worst corner off in px, and changed pixels (dE > 5) counted after lining up.
 """
+# harvestwright: ausboss-hf https://huggingface.co/ausboss tier - 2026-12-21 (drift line-up check)
 import hashlib
 import json
 import time
@@ -503,7 +504,6 @@ def drift_pair(ref, img, keep):
             "ssim": None if ss is None else round(ss, 4)}
 
 
-# harvestwright: ausboss-hf https://huggingface.co/ausboss tier - 2026-12-21
 # Geometry check written fresh for photowright from the ausboss LoRA cards' method (no code copied).
 GEOM_SIDE = 512  # long edge the move is estimated at; the corner shift is scaled back to round 0's pixels
 
