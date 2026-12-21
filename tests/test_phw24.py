@@ -9,6 +9,11 @@ local patch (the intended edit):
 - --global: a round with an intended global change is not flagged, and later rounds are scored against it.
 - --prev scores each round against the one before it.
 - CIEDE2000 matches published test pairs (Sharma, Wu and Dalal 2005).
+- Geometry (after the ausboss Qwen Image 2.1 LoRA cards' "worst corner off" measure): a round that came back
+  scaled and shifted reports its worst corner's shift within half a pixel of the truth, is flagged as moved,
+  is judged on colour after lining up (so a move alone does not trip the colour limit) and gets advice not to
+  composite back; an unmoved round, the blur-and-cast chain and an identical round stay under the move limit;
+  a move plus a colour cast trips both; --no-geometry leaves the old output.
 """
 import io
 import json
@@ -129,6 +134,12 @@ class DriftChain(unittest.TestCase):
         self.assertEqual(g["rounds"][2]["against"], 2)
         self.assertLess(g["rounds"][2]["dE76_median"], plain["rounds"][2]["dE76_median"])
 
+    def test_chain_not_moved(self):
+        # blur, a colour cast and a pasted patch change no geometry: no round counts as moved
+        r = batchops.drift(self.chain, masks=[self.mask])
+        self.assertTrue(all(not x["moved"] for x in r["rounds"]), [x["moved_px"] for x in r["rounds"]])
+        self.assertIsNone(r["first_moved"])
+
     def test_prev(self):
         r = batchops.drift(self.chain, prev=True, masks=[self.mask])
         self.assertEqual([x["against"] for x in r["rounds"]], [0, 1, 2, 3, 4])
@@ -148,6 +159,101 @@ class DriftChain(unittest.TestCase):
         with redirect_stdout(buf):
             core.cli(["drift", *self.chain])
         self.assertIn("dE76", buf.getvalue())
+
+
+def smooth_scene(w=320, h=224, seed=3):
+    """Non-periodic texture with hard-edged blocks (grid lines would let a shift alias by their period)."""
+    rng = np.random.default_rng(seed)
+    acc = np.zeros((h, w, 3))
+    for k, amp in ((6, 0.5), (20, 0.3), (60, 0.2)):
+        g = rng.random((k * h // w + 2, k + 2, 3))
+        acc += amp * np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), float) / 255
+    im = Image.fromarray(np.rint(np.clip(acc / acc.max(), 0, 1) * 255).astype(np.uint8))
+    a = np.asarray(im).copy()
+    for _ in range(4):
+        x, y = rng.integers(10, w - 60), rng.integers(10, h - 60)
+        a[y:y + rng.integers(20, 50), x:x + rng.integers(20, 50)] = rng.integers(0, 255, 3)
+    return Image.fromarray(a)
+
+
+def scaled_shifted(im, scale, dx, dy):
+    """The picture zoomed by `scale` about its centre and moved by (dx, dy); returns it and the worst corner shift."""
+    w, h = im.size
+    cx, cy = w / 2, h / 2
+    coeffs = (1 / scale, 0, cx - (cx + dx) / scale, 0, 1 / scale, cy - (cy + dy) / scale)
+    out = im.transform((w, h), Image.AFFINE, coeffs, resample=Image.BICUBIC, fillcolor=(128, 128, 128))
+    corners = np.array([[0, 0], [w, 0], [0, h], [w, h]], float)
+    moved = (corners - [cx, cy]) * scale + [cx, cy] + [dx, dy]
+    return out, float(np.linalg.norm(moved - corners, axis=1).max())
+
+
+class DriftGeometry(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        d = Path(cls.tmp.name)
+        r0 = smooth_scene()
+        cls.r0 = str(d / "g0.png")
+        r0.save(cls.r0)
+        moved, cls.truth = scaled_shifted(r0, 1.03, 4, -3)
+        cls.moved = str(d / "g_moved.png")
+        moved.save(cls.moved)
+        a = np.asarray(moved, np.float64) * np.array([1.0, 1.0, 0.85])
+        cls.moved_cast = str(d / "g_moved_cast.png")
+        Image.fromarray(np.rint(np.clip(a, 0, 255)).astype(np.uint8)).save(cls.moved_cast)
+        cls.same = str(d / "g_same.png")
+        r0.save(cls.same)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_moved_round(self):
+        r = batchops.drift([self.r0, self.moved])
+        x = r["rounds"][0]
+        self.assertGreater(self.truth, 5)
+        self.assertAlmostEqual(x["moved_px"], self.truth, delta=0.5)
+        self.assertAlmostEqual(x["scale"], 1.03, delta=0.003)
+        self.assertTrue(x["moved"])
+        self.assertGreater(x["dE76_median"], 4)          # unaligned, the move reads as colour change
+        self.assertLess(x["aligned_dE76_median"], 2)     # lined up, it is nearly the same picture
+        self.assertLess(x["repaint_share"], 0.05)
+        self.assertFalse(x["over_limit"])
+        self.assertEqual(r["first_moved"], 1)
+        self.assertIsNone(r["first_over_limit"])
+        self.assertIn("do not composite", r["advice"])
+
+    def test_unmoved_rounds(self):
+        same = batchops.drift([self.r0, self.same])["rounds"][0]
+        self.assertLess(same["moved_px"], 0.5)
+        self.assertFalse(same["moved"])
+
+    def test_move_and_cast(self):
+        r = batchops.drift([self.r0, self.moved_cast])
+        x = r["rounds"][0]
+        self.assertTrue(x["moved"])
+        self.assertGreater(x["aligned_dE76_median"], 4)
+        self.assertTrue(x["over_limit"])
+        self.assertIn("do not composite", r["advice"])
+        self.assertIn("after lining up", r["advice"])
+
+    def test_no_geometry_and_cli(self):
+        r = batchops.drift([self.r0, self.moved], geometry=False)
+        self.assertNotIn("moved_px", r["rounds"][0])
+        self.assertIsNone(r["first_moved"])
+        self.assertIn("restart from the original", r["advice"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            core.cli(["drift", self.r0, self.moved])
+        out = buf.getvalue()
+        self.assertIn("movePx", out)
+        self.assertIn("MOVED", out)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            core.cli(["drift", self.r0, self.moved, "--move-px", "50", "--json"])
+        j = json.loads(buf.getvalue())
+        self.assertFalse(j["rounds"][0]["moved"])
+        self.assertEqual(j["move_px"], 50.0)
 
 
 class CIEDE2000(unittest.TestCase):

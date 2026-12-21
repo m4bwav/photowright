@@ -14,6 +14,11 @@ drift  a chain of edit rounds scored against round 0 (or the previous round): me
        (CIE76 and CIEDE2000 in Lab), mean L/a/b shift, chroma and sharpness ratios, PSNR, SSIM, optionally
        outside the edit masks only, with a restart flag past a limit. After arXiv:2611.06741 (TailSteer):
        multi-turn edits drift through late-step colour and detail error that compounds with each re-encode.
+       Each round is also lined up with its reference (similarity: scale, turn, shift) and the move is
+       reported as the worst corner's shift in the reference's pixels; colour is then scored again on the
+       lined-up round (repainting, not drift). A round that moved is not composited back through a mask.
+       After the measurements on ausboss's Qwen Image 2.1 Consistency and Outpaint LoRA cards (Hugging Face,
+       read 2026-12-21): worst corner off in px, and changed pixels (dE > 5) counted after lining up.
 """
 import hashlib
 import json
@@ -490,6 +495,7 @@ def drift_pair(ref, img, keep):
     ss = _block_ssim(ga, gb, keep)
     return {"dE76_median": round(float(np.median(d76)), 2), "dE00_median": round(float(np.median(d00)), 2),
             "dE76_p90": round(float(np.percentile(d76, 90)), 2), "over10_share": round(float((d76 > 10).mean()), 4),
+            "over5_share": round(float((d76 > 5).mean()), 4),
             "dL": round(float(shift[0]), 2), "da": round(float(shift[1]), 2), "db": round(float(shift[2]), 2),
             "chroma_ratio": round(float(cb / ca), 3) if ca > 1e-9 else None,
             "sharpness_ratio": round(sb / sa, 3) if sa > 1e-12 else None,
@@ -497,8 +503,76 @@ def drift_pair(ref, img, keep):
             "ssim": None if ss is None else round(ss, 4)}
 
 
-def drift(paths, prev=False, masks=(), global_rounds=(), limit_de=4.0, size=1024):
-    """Score rounds 1..N of an edit chain against round 0 (or the previous round, or the last global round)."""
+# harvestwright: ausboss-hf https://huggingface.co/ausboss tier - 2026-12-21
+# Geometry check written fresh for photowright from the ausboss LoRA cards' method (no code copied).
+GEOM_SIDE = 512  # long edge the move is estimated at; the corner shift is scaled back to round 0's pixels
+
+
+def _grey_small(rgb, side=GEOM_SIDE):
+    """Luma (0..1) of an RGB 0..1 array, box-shrunk so the long edge is at most `side`; returns (grey, factor)."""
+    g = (rgb @ np.array([0.2126, 0.7152, 0.0722])).astype(np.float32)
+    h, w = g.shape
+    f = max(h, w) / side if side and max(h, w) > side else 1.0
+    if f > 1.0:
+        im = Image.fromarray(g, mode="F").resize((max(8, round(w / f)), max(8, round(h / f))), Image.BOX)
+        g = np.asarray(im, np.float32)
+    return g.astype(np.float64), f
+
+
+def drift_geometry(ref, img, orig_size, side=GEOM_SIDE):
+    """Similarity move of `img` against `ref` (RGB 0..1, same shape).
+
+    Returns the 3x3 H (ref pixel -> img pixel, at the compared size), the worst corner's shift in the
+    reference's original pixels, and the scale and turn the move holds."""
+    from .hdr import lk_refine, phase_shift, scale_h
+    from .transform import _reduce
+    gr, f = _grey_small(ref, side)
+    gi, _ = _grey_small(img, side)
+    # An edit's move is a few percent and a degree or two at most, so start from no turn and no scale
+    # (hdr.global_align also tries the Fourier-Mellin turns and scales, about 10x slower) and refine a
+    # similarity coarse to fine.
+    levels = max(1, min(4, int(np.log2(min(gr.shape) / 32)) + 1))
+    pr, pm = [gr], [gi]
+    for _ in range(levels - 1):
+        pr.append(_reduce(pr[-1]))
+        pm.append(_reduce(pm[-1]))
+    dy, dx = phase_shift(pr[-1], pm[-1])
+    Hs = np.array([[1, 0, -dx], [0, 1, -dy], [0, 0, 1.0]])
+    for lv in range(levels - 1, -1, -1):
+        Hs, _ = lk_refine(pr[lv], pm[lv], Hs, "similarity", iters=15 if lv else 30)
+        if lv:
+            Hs = scale_h(Hs, 2.0)
+    Hs = Hs / Hs[2, 2]
+    h, w = ref.shape[:2]
+    corners = np.array([[0, 0, 1], [w, 0, 1], [0, h, 1], [w, h, 1]], np.float64)
+    S = np.diag([1 / f, 1 / f, 1.0])
+    H = np.linalg.inv(S) @ Hs @ S  # back to the compared size
+    moved = (H @ corners.T).T
+    moved = moved[:, :2] / moved[:, 2:]
+    worst = float(np.max(np.linalg.norm(moved - corners[:, :2], axis=1)))
+    worst *= max(orig_size) / max(w, h)  # compared size -> round 0's own pixels
+    sc = float(np.hypot(H[0, 0], H[1, 0]))
+    return H, round(worst, 2), round(sc, 4), round(float(np.degrees(np.arctan2(H[1, 0], H[0, 0]))), 3)
+
+
+def drift_aligned(ref, img, keep, H):
+    """Colour scored after warping `img` onto `ref`'s frame: median dE76 and the share changed (dE76 > 5)."""
+    from .hdr import warp_h
+    from .masks import rgb_to_lab
+    warped, inside, _, _ = warp_h(img.astype(np.float32), H)
+    k = keep & inside
+    if k.mean() < 0.01:
+        return None, None
+    d = np.linalg.norm(rgb_to_lab(warped.astype(np.float64)) - rgb_to_lab(ref), axis=-1)[k]
+    return round(float(np.median(d)), 2), round(float((d > 5).mean()), 4)
+
+
+def drift(paths, prev=False, masks=(), global_rounds=(), limit_de=4.0, size=1024, geometry=True, move_px=2.0):
+    """Score rounds 1..N of an edit chain against round 0 (or the previous round, or the last global round).
+
+    With `geometry`, each round is also lined up with its reference: `moved_px` is the worst corner's shift
+    in round 0's pixels; past `move_px` the round counts as moved, and its colour limit is judged on the
+    lined-up round (`aligned_dE76_median`) so a move is not read as colour drift."""
     if len(paths) < 2:
         raise SystemExit("drift: give round 0 and at least one later round")
     notes = []
@@ -527,14 +601,38 @@ def drift(paths, prev=False, masks=(), global_rounds=(), limit_de=4.0, size=1024
         ref = k - 1 if prev else max([g for g in glob if g < k], default=0)
         row = {"round": k, "file": str(paths[k]), "against": ref, "global": k in glob}
         row.update(drift_pair(imgs[ref], imgs[k], keep))
-        row["over_limit"] = (not row["global"]) and row["dE76_median"] > limit_de
+        judged = row["dE76_median"]
+        if geometry:
+            H, worst, sc, rot = drift_geometry(imgs[ref], imgs[k], size0)
+            row.update({"moved_px": worst, "scale": sc, "turn_deg": rot, "moved": worst > move_px})
+            if row["moved"]:
+                ade, rep_share = drift_aligned(imgs[ref], imgs[k], keep, H)
+            else:
+                ade, rep_share = row["dE76_median"], round(float(row["over5_share"]), 4)
+            row.update({"aligned_dE76_median": ade, "repaint_share": rep_share})
+            if row["moved"] and ade is not None:
+                judged = ade
+        row["over_limit"] = (not row["global"]) and judged > limit_de
         rows.append(row)
     over = [r["round"] for r in rows if r["over_limit"]]
-    advice = ("within the limit: keep editing from the latest round" if not over else
-              f"round {over[0]} passed median dE {limit_de:g} outside the edits: restart from the original "
-              "(round 0) or composite the untouched pixels back from round 0 through the edit mask")
+    moved = [r["round"] for r in rows if r.get("moved") and not r["global"]]
+    if moved:
+        m = rows[moved[0] - 1]
+        advice = (f"round {moved[0]} moved {m['moved_px']:g} px at its worst corner (scale {m['scale']:g}, "
+                  f"turn {m['turn_deg']:g} deg): do not composite round 0 back through a mask, the edges would "
+                  "double; line it up first (autoalign --model similarity) or redo the edit at round 0's exact "
+                  "size, and judge its colour by aligned_dE76_median")
+        if over:
+            advice += (f"; round {over[0]} also passed median dE {limit_de:g} outside the edits"
+                       + (" after lining up" if rows[over[0] - 1].get("moved") else ""))
+    elif over:
+        advice = (f"round {over[0]} passed median dE {limit_de:g} outside the edits: restart from the original "
+                  "(round 0) or composite the untouched pixels back from round 0 through the edit mask")
+    else:
+        advice = "within the limit: keep editing from the latest round"
     return {"rounds": rows, "limit_de": limit_de, "first_over_limit": over[0] if over else None,
-            "over_limit": over, "scored_share": round(float(keep.mean()), 4),
+            "over_limit": over, "first_moved": moved[0] if moved else None, "move_px": move_px if geometry else None,
+            "scored_share": round(float(keep.mean()), 4),
             "compared_at": f"{shape[1]}x{shape[0]}", "advice": advice, "notes": notes}
 
 
@@ -543,23 +641,31 @@ def _fmt(v, spec):
 
 
 def drift_table(r):
-    lines = ["round vs  dE76  dE00  >10%     dL     da     db chroma sharp  PSNR   SSIM"]
+    geo = any("moved_px" in x for x in r["rounds"])
+    lines = ["round vs  dE76  dE00  >10%     dL     da     db chroma sharp  PSNR   SSIM"
+             + ("  movePx aligned dE  >5%" if geo else "")]
     for x in r["rounds"]:
+        g = ""
+        if geo:
+            g = (f" {x['moved_px']:7.2f} {_fmt(x['aligned_dE76_median'], '10.2f')} "
+                 f"{_fmt(None if x['repaint_share'] is None else x['repaint_share'] * 100, '4.1f')}")
         lines.append(f"{x['round']:>5} {x['against']:>2} {x['dE76_median']:5.2f} {x['dE00_median']:5.2f} "
                      f"{x['over10_share'] * 100:5.1f} {x['dL']:+6.2f} {x['da']:+6.2f} {x['db']:+6.2f} "
                      f"{_fmt(x['chroma_ratio'], '6.3f')} {_fmt(x['sharpness_ratio'], '5.3f')} "
-                     f"{_fmt(x['psnr_db'], '5.2f')} {_fmt(x['ssim'], '6.4f')}"
-                     + (" global" if x["global"] else "") + (" OVER" if x["over_limit"] else ""))
+                     f"{_fmt(x['psnr_db'], '5.2f')} {_fmt(x['ssim'], '6.4f')}" + g
+                     + (" global" if x["global"] else "") + (" MOVED" if x.get("moved") else "")
+                     + (" OVER" if x["over_limit"] else ""))
     return "\n".join(lines)
 
 
 def cmd_drift(a):
     glob = [g for s in (a.global_rounds or []) for g in str(s).split(",") if g.strip()]
-    r = drift(a.rounds, a.prev, a.mask or [], glob, a.limit_de, a.size)
+    r = drift(a.rounds, a.prev, a.mask or [], glob, a.limit_de, a.size, not a.no_geometry, a.move_px)
     if getattr(a, "json_sub", False):
         a.json = True
     if not a.json:
         out = {"command": "drift", "table": "\n" + drift_table(r), "first_over_limit": r["first_over_limit"],
+               "first_moved": r["first_moved"],
                "advice": r["advice"], "scored_share": r["scored_share"], "compared_at": r["compared_at"]}
         if r["notes"]:
             out["notes"] = "; ".join(r["notes"])
@@ -603,7 +709,7 @@ def add_commands(sub, edit):
                    help="--ink: drop added or removed specks smaller than this (default 4 px)")
     p.add_argument("--changes-only", action="store_true", help="--ink: fade unchanged ink to faint grey")
     p.set_defaults(fn=cmd_diff)
-    p = sub.add_parser("drift", help="score an edit chain against round 0: colour, sharpness, PSNR, SSIM, restart flag")
+    p = sub.add_parser("drift", help="score an edit chain against round 0: move, colour, sharpness, PSNR, SSIM, restart flag")
     p.add_argument("rounds", nargs="+", help="ROUND0 ROUND1 ... in order")
     p.add_argument("--prev", action="store_true", help="score each round against the previous one instead")
     p.add_argument("--mask", action="append", help="edit mask (white = intended change), scored outside only; repeatable")
@@ -613,6 +719,9 @@ def add_commands(sub, edit):
     p.add_argument("--limit-de", type=float, default=4.0, help="median CIE76 dE outside the edits that trips the "
                                                                 "restart flag (default 4)")
     p.add_argument("--size", type=int, default=1024, help="compare at this long edge in px (0 = full size)")
+    p.add_argument("--move-px", type=float, default=2.0, help="worst-corner shift in round 0's px past which a "
+                   "round counts as moved (default 2): its colour is judged after lining up, and no paste-back")
+    p.add_argument("--no-geometry", action="store_true", help="skip the line-up check (colour only, faster)")
     p.add_argument("--json", dest="json_sub", action="store_true", help="print JSON")
     p.set_defaults(fn=cmd_drift)
 
