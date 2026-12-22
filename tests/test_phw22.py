@@ -151,6 +151,18 @@ class KeepSource(unittest.TestCase):
         blob[30:80, 50:100, :3] = [0.1, 0.7, 0.2]           # the model's own patch reaches 10 px past it
         self.assertIn("does not meet", self.notes(plain, blob, self.fg))
 
+    def test_a_large_subject_hides_no_damage(self):
+        yy, xx = np.mgrid[:300, :400]
+        true = np.float32(0.4 + 0.2 * np.random.default_rng(2).random((300, 400, 3)))
+        fg = np.zeros((300, 400, 4), np.float32)
+        fg[np.hypot(yy - 150, xx - 180) < 120] = [0.9, 0.1, 0.1, 1]
+        bg = np.dstack([true, np.ones((300, 400), np.float32)])
+        for size, named in ((0, False), (20, True), (40, True)):   # a white object half behind it, erased by the model
+            now = true.copy()
+            now[150 - size // 2:150 + size // 2, 300 - size // 2:300 + size // 2] = 0.97
+            src = np.where(fg[..., 3:] > 0, fg[..., :3], now)
+            self.assertEqual("near a subject that the source keeps" in self.notes(src, bg, fg), named, size)
+
     def test_grow_that_keeps_nothing_is_named(self):
         self.assertIn("kept only 0.0% of the source", self.notes(self.src, self.bg, self.fg, 300))
         self.assertNotIn("kept only", self.notes(self.src, self.bg, self.fg))

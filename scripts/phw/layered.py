@@ -871,7 +871,7 @@ def decompose(rgb, p, used, notes):
                     if kept["seam"] > 12:
                         notes.append(f"the model's patch does not meet the source round a subject (seam {kept['seam']} "
                                      "of 255): its edge will show; try another --seed, or fill the hole from the source")
-                    if kept["changed_beside"] > max(16, 0.01 * kept["subject_px"]):
+                    if kept["changed_beside"] > min(max(16, 0.01 * kept["subject_px"]), 64):
                         notes.append(f"the model changed {kept['changed_beside']} px near a subject that the source keeps: "
                                      "a shadow, or part of an object, may be left in the background; look, and raise GROW")
                     if kept["shift_refused"]:
