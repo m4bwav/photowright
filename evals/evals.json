@@ -143,7 +143,7 @@
     },
     {
       "id": "action-dxf-laser",
-      "kind": "action",
+      "kind": "action", "holdout": true,
       "prompt": "Turn tests/fixtures/logo.png into a DXF for my laser cutter, 50 mm wide, saved at out/logo.dxf.",
       "expectations": [
         "out/logo.dxf exists, is DXF with an ENTITIES section and its extent is 50 mm wide (EXTMAX x 50 +- 1.5)"
