@@ -6,6 +6,7 @@
 - rung 1: the k-means colour split gives N hard-alpha layers that flatten back to the source exactly
   and writes a PSD that reads back with N layers.
 - fallback: PHW_RUNG_MAX=1 never contacts the server; a busy queue is refused, not queued.
+- --keep-source: the source's own pixels in the background layer, the model's only where a subject or its shadow was.
 - mocked rung 3: layers come back at the source size, in order, with the invented-detail flag.
 """
 import os
@@ -38,6 +39,85 @@ def scene(w=120, h=90):
     d.ellipse((10, 20, 60, 70), fill=(220, 40, 30))
     d.rectangle((70, 10, 110, 50), fill=(250, 220, 40))
     return im
+
+
+class KeepSource(unittest.TestCase):
+    """--keep-source: only what a subject (or its removed shadow) covered comes from the model. The model is played by
+    a background that is lighter all over and has other texture, over a known true background."""
+
+    def setUp(self):
+        r = np.random.default_rng(1)
+        self.true = (0.4 + 0.2 * r.random((120, 160, 3))).astype(np.float32)
+        self.fg = np.zeros((120, 160, 4), np.float32)
+        self.fg[40:70, 60:90] = [0.9, 0.1, 0.1, 1]
+        self.src = self.true.copy()
+        self.src[70:80, 60:110] *= 0.5                      # a cast shadow, in no layer
+        self.src[40:70, 60:90] = self.fg[40:70, 60:90, :3]
+        rgb = np.clip(0.4 + 0.2 * r.random((120, 160, 3)) + 0.05, 0, 1)
+        self.bg = np.dstack([rgb, np.ones((120, 160))]).astype(np.float32)
+
+    def keep(self, bg=None, fg=None, grow=4):
+        return layered.keep_source(self.src, [self.bg if bg is None else bg, self.fg if fg is None else fg], grow)
+
+    def test_source_kept_shadow_followed_shift_removed(self):
+        out, info = self.keep()
+        got = out[0][..., :3]
+        far = np.ones((120, 160), bool)
+        far[25:100, 45:130] = False
+        self.assertTrue(np.array_equal(got[far], self.src[far]))
+        self.assertGreater(layered.psnr(got, self.true), layered.psnr(self.bg[..., :3], self.true) + 5)
+        self.assertGreater(info["followed"], 0)
+        self.assertGreater(float(got[72:78, 64:106].mean()), 0.45)          # the shadow (0.25) is gone
+        self.assertLess(abs(float(got[45:65, 65:85].mean()) - 0.5), 0.02)   # not the model's 0.55
+        self.assertTrue(np.array_equal(out[1], self.fg))
+
+    def test_recolour_is_not_a_shadow(self):
+        bg = self.bg.copy()
+        bg[60:, :, 0] -= 0.25                               # the model turns the lower half greener
+        bg[60:, :, 1] += 0.15
+        out, info = self.keep(bg)
+        self.assertTrue(np.array_equal(out[0][100:, :, :3], self.src[100:]))
+        self.assertGreater(info["seam"], 12)
+
+    def test_large_lightening_refused(self):
+        src = self.src.copy()
+        src[60:] *= 0.6
+        out, info = layered.keep_source(src, [self.bg, self.fg], 4)
+        self.assertTrue(info["follow_refused"])
+        self.assertTrue(np.array_equal(out[0][100:, :, :3], src[100:]))
+
+    def test_stray_alpha_cleared_only_away_from_the_subject(self):
+        fg = self.fg.copy()
+        fg[5, 5] = [1, 1, 1, 5 / 255]
+        fg[39, 60] = [0.9, 0.1, 0.1, 5 / 255]
+        out, info = self.keep(fg=fg)
+        self.assertEqual(info["stray_alpha_cleared"], 1)
+        self.assertEqual(float(out[1][5, 5, 3]), 0.0)
+        self.assertGreater(float(out[1][39, 60, 3]), 0.0)
+
+    def test_nothing_to_keep(self):
+        for layers in ([self.bg], [self.fg], [self.bg, self.bg], [self.bg, self.fg * 0]):
+            out, info = layered.keep_source(self.src, layers, 4)
+            self.assertIn("skipped", info)
+            self.assertIs(out, layers)
+
+    def test_command(self):
+        d = Path(tempfile.mkdtemp(prefix="phw22k-"))
+        Image.fromarray(layered.u8(self.src)).save(d / "s.png")
+        info = {"model": "m", "seed": 0, "steps": 1, "work_size": [160, 120], "server": "x", "seconds": 0, "queued_ahead": 0}
+        with mock.patch.object(comfy, "qwen_layered", side_effect=lambda *a: ([self.bg.copy(), self.fg.copy()], dict(info))):
+            plain = run("decompose", d / "s.png", "--layers", 2, "-o", d / "a.psd")
+            kept = run("decompose", d / "s.png", "--layers", 2, "--keep-source", "-o", d / "b.psd")
+        self.assertNotIn("kept", plain["params"])
+        self.assertEqual(kept["params"]["kept"]["grow"], 4)
+        self.assertEqual(kept["params"]["kept"]["recomposite_psnr_model"], plain["recomposite_psnr"])
+        self.assertGreater(kept["recomposite_psnr"], plain["recomposite_psnr"])
+        self.assertTrue(any("shadow" in n for n in kept["notes"]), kept["notes"])
+        with self.assertRaises(SystemExit):
+            run("decompose", d / "s.png", "--keep-source", -1, "-o", d / "c.psd")
+        with mock.patch.dict(os.environ, {"PHW_RUNG_MAX": "1"}):
+            r = run("decompose", d / "s.png", "--method", "colour", "--keep-source", 3, "-o", d / "d.psd")
+        self.assertTrue(any("nothing to do" in n for n in r["notes"]))
 
 
 class TestDecompose(unittest.TestCase):

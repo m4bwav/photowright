@@ -769,14 +769,18 @@ def keep_source(rgb, layers, grow, follow=0.06):
     (an area touching it where the model is lighter in every channel, blurred difference past `follow`, at most
     twice the subject's size), and fades into the source over grow / 2 px. The model's overall colour shift (the
     median difference outside the subject) is taken off first, or the patch shows as a lighter or darker spot;
-    info["seam"] is what is left of it in a ring round the hole, high when the model recoloured one part.
+    info["seam"] is what is left in a ring round the hole (upper quartile of the blurred difference), high
+    when the model recoloured one part.
     Stray alpha under 16/255 in the foreground layers, away from their content, is cleared.
     Returns (layers, info); info["skipped"] says why nothing was done.
     harvestwright: google-ai-studio-image-generation https://aistudio.google.com/docs/image-generation tier - 2026-12-22
     """
     from .filters import box_blur
-    from .masks import morph
     from .toolbox import label
+    side = max(rgb.shape[:2])
+
+    def grown(m, r):   # by a square window sum: a disc of 8 x grow takes minutes without OpenCV
+        return box_blur(m.astype(np.float32), min(r, side)) > 1e-9
     cover = [float((l[..., 3] > 0.5).mean()) for l in layers]
     base = max((i for i, c in enumerate(cover) if c >= 0.99), default=None)
     if base is None:
@@ -787,8 +791,8 @@ def keep_source(rgb, layers, grow, follow=0.06):
     core_mask = fore >= TRACE
     if not core_mask.any():
         return layers, {"skipped": "no foreground above the background layer"}
-    grow = max(1, int(round(grow)))
-    near = morph(core_mask.astype(np.float32), grow, True) > 0.5
+    grow = min(max(1, int(round(grow))), side)
+    near = grown(core_mask, grow)
     diff = layers[base][..., :3] - rgb
     shift = np.median(diff[~near], axis=0) if (~near).any() else np.zeros(3, np.float32)
     diff = diff - shift
@@ -802,13 +806,13 @@ def keep_source(rgb, layers, grow, follow=0.06):
         followed[:] = False
     hole = near | followed
     if followed.any():   # a soft shadow goes on past the threshold
-        hole |= morph(followed.astype(np.float32), grow, True) > 0.5
-    ring = (morph(hole.astype(np.float32), 8 * grow, True) > 0.5) & ~hole
-    seam = float(np.abs(np.median(diff[ring], axis=0)).max()) if ring.any() else 0.0
+        hole |= grown(followed, grow)
+    ring = grown(hole, 8 * grow) & ~hole
+    seam = float(np.percentile(np.abs(soft).max(axis=2)[ring], 75)) if ring.any() else 0.0
     fade = max(1, grow // 2)
     # grown by fade first, so the average is 1 all over the hole and exactly 0 past 2 x fade from it
-    w = np.clip(box_blur(morph(hole.astype(np.float32), fade, True), fade), 0, 1).astype(np.float32)
-    w[morph(hole.astype(np.float32), 2 * fade, True) <= 0.5] = 0.0
+    w = np.clip(box_blur(grown(hole, fade).astype(np.float32), fade), 0, 1).astype(np.float32)
+    w[~grown(hole, 2 * fade)] = 0.0
     w[hole] = 1.0
     out = list(layers)
     bg = layers[base].copy()
