@@ -765,10 +765,11 @@ def keep_source(rgb, layers, grow, follow=0.06):
 
     A layer model repaints the whole background, so texture far from any subject changes too. Only what a
     foreground layer covered had to be invented: everywhere else the source is the truth. The model's
-    background is kept inside the foreground's alpha grown by `grow` px, plus any area touching it where the
-    model changed the picture on purpose (a cast shadow or reflection it removed: the blurred difference passes
-    `follow`), and fades into the source over grow / 2 px. The model's overall colour shift (the median
-    difference outside the hole) is taken off first, or the patch shows as a lighter or darker spot.
+    background is kept inside the foreground's alpha grown by `grow` px, plus a cast shadow the model removed
+    (an area touching it where the model is lighter in every channel, blurred difference past `follow`, at most
+    twice the subject's size), and fades into the source over grow / 2 px. The model's overall colour shift (the
+    median difference outside the subject) is taken off first, or the patch shows as a lighter or darker spot;
+    info["seam"] is what is left of it in a ring round the hole, high when the model recoloured one part.
     Stray alpha under 16/255 in the foreground layers, away from their content, is cleared.
     Returns (layers, info); info["skipped"] says why nothing was done.
     harvestwright: google-ai-studio-image-generation https://aistudio.google.com/docs/image-generation tier - 2026-12-22
@@ -792,12 +793,18 @@ def keep_source(rgb, layers, grow, follow=0.06):
     shift = np.median(diff[~near], axis=0) if (~near).any() else np.zeros(3, np.float32)
     diff = diff - shift
     soft = np.stack([box_blur(diff[..., i], grow) for i in range(3)], axis=2)
-    lab, _ = label((np.abs(soft).max(axis=2) > follow) | near)
+    # a removed shadow leaves the model lighter than the source in every channel; a recolour does not
+    lab, _ = label(((soft.max(axis=2) > follow) & (soft.min(axis=2) > follow / 3)) | near)
     ids = np.unique(lab[near])
-    hole = np.isin(lab, ids[ids > 0])
-    followed = hole & ~near
+    followed = np.isin(lab, ids[ids > 0]) & ~near
+    refused = followed.sum() > 2 * core_mask.sum()   # far larger than any shadow of this subject
+    if refused:
+        followed[:] = False
+    hole = near | followed
     if followed.any():   # a soft shadow goes on past the threshold
         hole |= morph(followed.astype(np.float32), grow, True) > 0.5
+    ring = (morph(hole.astype(np.float32), 8 * grow, True) > 0.5) & ~hole
+    seam = float(np.abs(np.median(diff[ring], axis=0)).max()) if ring.any() else 0.0
     fade = max(1, grow // 2)
     # grown by fade first, so the average is 1 all over the hole and exactly 0 past 2 x fade from it
     w = np.clip(box_blur(morph(hole.astype(np.float32), fade, True), fade), 0, 1).astype(np.float32)
@@ -816,7 +823,7 @@ def keep_source(rgb, layers, grow, follow=0.06):
             strays += int(stray.sum())
             out[i] = np.where(stray[..., None], 0.0, layers[i]).astype(np.float32)
     return out, {"grow": grow, "background_layer": base + 1, "source_kept": round(float((w == 0).mean()), 4),
-                 "followed": round(float(followed.mean()), 4),
+                 "followed": round(float(followed.mean()), 4), "follow_refused": bool(refused), "seam": round(seam * 255, 1),
                  "colour_shift": [round(float(v) * 255, 1) for v in shift], "stray_alpha_cleared": strays}
 
 
@@ -843,8 +850,14 @@ def decompose(rgb, p, used, notes):
                     notes.append(f"--keep-source did nothing: {kept['skipped']}")
                 else:
                     if kept["followed"] > 0:
-                        notes.append("the model also changed an area beside a subject (a cast shadow or reflection?) "
-                                     "that is in no layer: the flattened image lacks it; look before use")
+                        notes.append("the model lightened an area beside a subject (a cast shadow?) that is in no "
+                                     "layer: the flattened image lacks it; look before use")
+                    if kept["seam"] > 12:
+                        notes.append(f"the model recoloured the picture round a subject (seam {kept['seam']} of 255): "
+                                     "the patch will show; try another --seed, or fill the hole from the source")
+                    if kept["follow_refused"]:
+                        notes.append("the model lightened a large area beside a subject: not taken for a shadow, "
+                                     "the source's pixels stay there; look for a left-over shadow")
                     kept["recomposite_psnr_model"] = psnr(before[..., :3] * before[..., 3:], rgb)
                     used.add("decompose.keep_source", 1, "own blend of the source into the background layer")
                 p["kept"] = kept
