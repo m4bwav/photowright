@@ -1450,7 +1450,7 @@
   "installed_here": false,
   "checked": "2026-12-21",
   "source": "https://github.com/visioncortex/vtracer/releases/tag/1.0.0",
-  "notes": "stable 1.0.0 since 2026-11-30; measured here on 1.0.0-alpha.4 only. Default output identical to 0.6.15 on the bake-off set; --preset poster wins on photo (overlap 0.884 vs 0.840, within budget). Opt-in: trace --backend vtracer1 with PHW_VTRACER or vtracer 1.x on PATH. Bake-off: ai-docs/notes/bakeoff/vtracer1-2026-11-17.md"
+  "notes": "stable 1.0.0 since 2026-11-30; CLI measured here on 1.0.0-alpha.4, the pip package on 1.0.0 (2026-12-21). Default output identical to 0.6.15 on the bake-off set; --preset poster (only color_precision 8) raises photo overlap but adds self-intersections, so it stays optional: trace --vt-opts with the pip package gives the same. Opt-in: trace --backend vtracer1 with PHW_VTRACER or vtracer 1.x on PATH. Bake-off: ai-docs/notes/bakeoff/vtracer1-2026-11-17.md"
  },
  {
   "name": "open-vectorizer (vardirhq)",

@@ -72,7 +72,12 @@ Update 2026-11-17: vtracer 0.6.15 pip-installed; Inkscape 1.4.4 at C:/Program Fi
 
 ## VTracer 1.0.0 is stable (checked 2026-12-21)
 
-VTracer 1.0.0 came out on 2026-11-30, on GitHub and on PyPI, so `pip install vtracer` now gives 1.x (https://pypi.org/project/vtracer/). The 1.x Python binding has no `convert_image_to_svg_py`: it takes a `Config` object and `convert_file`, `colormode` became `clustering` (`color-cluster`, `bw`, `watershed`) and mode `none` became `pixel` (https://github.com/visioncortex/vtracer/blob/1.0.0/crates/vtracer-py/vtracer.pyi). `phw trace` speaks both bindings, and `--vt-opts` accepts the old names on either. New since the bake-off: `max_colors` picks its palette by a 3x3 vote, so anti-aliased blends take no slot; `simplify` re-fits curves with fewer cubics; the CPython 3.14 segfault is reported fixed (https://github.com/visioncortex/vtracer/blob/1.0.0/CHANGELOG.md). The stable release has not been run against the bake-off set here.
+VTracer 1.0.0 came out on 2026-11-30, on GitHub and on PyPI, so `pip install vtracer` now gives 1.x (https://pypi.org/project/vtracer/). The 1.x Python binding has no `convert_image_to_svg_py`: it takes a `Config` object and `convert_file`, `colormode` became `clustering` (`color-cluster`, `bw`, `watershed`) and mode `none` became `pixel` (https://github.com/visioncortex/vtracer/blob/1.0.0/crates/vtracer-py/vtracer.pyi). `phw trace` speaks both bindings, and `--vt-opts` accepts the old names on either. New since the bake-off: `max_colors` picks its palette by a 3x3 vote, so anti-aliased blends take no slot; `simplify` re-fits curves with fewer cubics; the CPython 3.14 segfault is reported fixed (https://github.com/visioncortex/vtracer/blob/1.0.0/CHANGELOG.md). Measured on 2026-12-21 with the pip package ([table](../ai-docs/notes/bakeoff/vtracer-pip-1.0.0-2026-12-21.md)):
+
+- 1.0.0's default output equals 0.6.15's on logo, icon, line art and photo (same overlap, nodes, paths and colours).
+- Two options crash the 0.6.15 binding on Python 3.14 and run on 1.x: `--vt-opts '{"color_precision": 8}'` and `'{"colormode": "binary"}'`. Upgrade with `pip install -U vtracer` to use them.
+- `color_precision` 8 is all that the `poster` preset changes. Use it when a photo trace misses flat areas (coins 0.655 to 0.932, a rocket launch 0.753 to 0.910). It is not the default: over 13 photos the mean overlap rose from 0.851 to 0.896, but only 2 passed `vcheck` against 6, since more regions bring more self-intersecting paths. A plotter or cutter minds those; a screen does not.
+- `binary` suits pure black-and-white art: one path and 79 nodes for the line-art image, against 522 by default.
 
 ## VTracer 1.0 and open-vectorizer (bake-off 2026-11-17)
 

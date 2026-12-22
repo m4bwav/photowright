@@ -156,6 +156,18 @@ class TestTrace(unittest.TestCase):
                 self.assertIsNone(doc)
                 self.assertIn("no_such_option", err)
 
+    def test_a_crash_of_the_old_binding_names_the_upgrade(self):
+        img = Image.new("RGB", (16, 16), (200, 0, 0))
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "vtracer.py").write_text("import os; os._exit(5)", encoding="utf-8")  # dies without a word
+            with mock.patch.dict(os.environ, {"PYTHONPATH": td}):
+                for version, hint in (("0.6.15", True), ("1.0.0", False)):
+                    with mock.patch.object(T.importlib.metadata, "version", return_value=version):
+                        doc, err = T.run_vtracer(img, {"color_precision": 8})
+                    self.assertIsNone(doc)
+                    self.assertIn("the binding crashed", err)
+                    self.assertEqual("pip install -U vtracer" in err, hint, err)
+
     def test_vtracer1_backend(self):
         """Opt-in VTracer 1.x CLI: photo with --preset poster beats the 0.6.15 default (0.84) on the bake-off
         photo; without the CLI the own tracer runs and a note says why."""

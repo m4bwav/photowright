@@ -7,6 +7,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-3 · 2026-12-21 · 0.33.3: VTracer 1.0.0 from pip measured; a crash of 0.6 names the upgrade
+- because: R-20261221-2's two open questions
+- files: scripts/phw/vtrace.py (crash_hint, run_vtracer), tests/test_phw4.py, references/vectorize.md, kb/tools.json, RESEARCH.md, ai-docs/notes/bakeoff/vtracer-pip-1.0.0-2026-12-21.md and bakeoff_vtracer_pip.py, version fields
+
+The pip package's default output equals 0.6.15's on the bake-off set, so `trace` keeps its settings. The `poster` preset stays an option: on 13 photos it raised the mean overlap from 0.851 to 0.896 but passed `vcheck` on 2 against 6. When the old binding crashes, the fallback note now says that 1.x runs the option.
+
 ### C-20261221-2 · 2026-12-21 · 0.33.2: darktable-mcp noted
 - because: R-20261221-6
 - files: references/rung2-free-tools.md, kb/tools.json, RESEARCH.md, version fields

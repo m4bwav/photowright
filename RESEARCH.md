@@ -16,8 +16,6 @@ The sourced research lives in [references/](references/) (13 files, checked 2026
 
 ## Open questions
 
-- Does stable VTracer 1.0.0 (pip) keep the bake-off's overlap and node counts on logo, icon, line and photo? Only alpha.4's CLI was measured.
-- Is `Config.poster()` through the pip binding a better `photo` default than the 0.6 defaults (0.884 against 0.840 for alpha.4's CLI)?
 - When do BiRefNet-V2's general-use weights appear, and do the DINOv3 use restrictions rule them out as a default?
 - Terms of imagetracerpy and Photopea, still unverified.
 
@@ -49,7 +47,7 @@ Noisy: "top background removal tools" listicles, and MCP directories without dat
 ## Findings log
 
 ### R-20261221-2 · 2026-12-21 · VTracer 1.0.0 is stable on PyPI and drops the call photowright used
-- Summary: VTracer 1.0.0 was released on 2026-11-30 on GitHub and PyPI. Its Python binding has no `convert_image_to_svg_py`; it takes a `Config` and `convert_file`, renames `colormode` to `clustering` and mode `none` to `pixel`. On a machine that ran `pip install vtracer` after that date, every `trace --kind logo|icon|line|photo` would have fallen back to the own tracer with a note blaming a crash. The maintainers list the CPython 3.14 segfault as fixed and `max_colors` as rebuilt on a 3x3 vote. Read from the tagged type stub, binding source and changelog; the 1.0.0 wheel itself was not installed or run.
+- Summary: VTracer 1.0.0 was released on 2026-11-30 on GitHub and PyPI. Its Python binding has no `convert_image_to_svg_py`; it takes a `Config` and `convert_file`, renames `colormode` to `clustering` and mode `none` to `pixel`. On a machine that ran `pip install vtracer` after that date, every `trace --kind logo|icon|line|photo` would have fallen back to the own tracer with a note blaming a crash. The maintainers list the CPython 3.14 segfault as fixed and `max_colors` as rebuilt on a 3x3 vote. Read from the tagged type stub, binding source and changelog; the 1.0.0 wheel was run later the same day: its default output equals 0.6.15's on the bake-off set, and `Config.poster()` is no better as the photo default ([note](ai-docs/notes/bakeoff/vtracer-pip-1.0.0-2026-12-21.md)).
 - Track: subject
 - Sources: https://pypi.org/project/vtracer/ , https://github.com/visioncortex/vtracer/blob/1.0.0/crates/vtracer-py/vtracer.pyi , https://github.com/visioncortex/vtracer/blob/1.0.0/CHANGELOG.md
 - Magnitude: 0.5
