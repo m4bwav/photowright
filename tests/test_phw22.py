@@ -101,6 +101,60 @@ class KeepSource(unittest.TestCase):
             self.assertIn("skipped", info)
             self.assertIs(out, layers)
 
+    def notes(self, src, bg, fg, *grow):
+        d = Path(tempfile.mkdtemp(prefix="phw22n-"))
+        Image.fromarray(layered.u8(src)).save(d / "s.png")
+        info = {"model": "m", "seed": 0, "steps": 1, "work_size": [160, 120], "server": "x", "seconds": 0, "queued_ahead": 0}
+        with mock.patch.object(comfy, "qwen_layered", side_effect=lambda *a: ([bg.copy(), fg.copy()], dict(info))):
+            r = run("decompose", d / "s.png", "--layers", 2, "--keep-source", *grow, "-o", d / "o.psd")
+        return " | ".join(r["notes"])
+
+    def test_shift_not_read_from_a_small_rest(self):
+        """A subject over most of the frame, beside a bright strip the model repainted as wall."""
+        for x in (152, 136, 100):
+            fg = np.zeros((120, 160, 4), np.float32)
+            fg[:, :x] = [0.9, 0.1, 0.1, 1]
+            true = self.true.copy()
+            true[:, x:] += 0.35
+            src = np.where(fg[..., 3:] > 0, fg[..., :3], true)
+            bg = np.dstack([self.true, np.ones((120, 160), np.float32)])
+            out, info = layered.keep_source(src, [bg, fg], 4)
+            self.assertEqual(info["colour_shift"], [0.0, 0.0, 0.0])
+            self.assertTrue(info["shift_refused"])
+            self.assertGreaterEqual(layered.psnr(out[0][..., :3], true), layered.psnr(bg[..., :3], true))
+            self.assertIn("not in a way that is safe", self.notes(src, bg, fg))
+
+    def test_shift_must_fit_the_surroundings(self):
+        bg = np.dstack([self.true - 0.1, np.ones((120, 160))]).astype(np.float32)
+        bg[8:102, 28:122, :3] += 0.1                        # right round the subject, darker elsewhere
+        out, info = self.keep(bg, grow=2)
+        self.assertEqual((info["colour_shift"], info["shift_refused"]), ([0.0, 0.0, 0.0], True))
+        self.assertTrue(np.allclose(out[0][45:65, 65:85, :3], self.true[45:65, 65:85], atol=1e-6))
+
+    def test_what_stays_beside_the_subject_is_named(self):
+        plain = self.true.copy()
+        plain[40:70, 60:90] = self.fg[40:70, 60:90, :3]
+        bg = np.dstack([self.true, np.ones((120, 160), np.float32)])
+        word = "near a subject that the source keeps"
+        self.assertNotIn(word, self.notes(plain, bg, self.fg))
+        self.assertNotIn("does not meet", self.notes(plain, bg, self.fg))
+        far = plain.copy()
+        far[82:94, 60:110] *= 0.5                           # a shadow that starts 12 px off
+        self.assertIn(word, self.notes(far, bg, self.fg))
+        blue = plain.copy()
+        blue[70:82, 60:110] *= [0.6, 0.75, 1.0]
+        self.assertIn(word, self.notes(blue, bg, self.fg))
+        white = plain.copy()
+        white[40:70, 90:115] = 0.98                         # the model erased an object that touches the subject
+        self.assertIn(word, self.notes(white, bg, self.fg))
+        blob = bg.copy()
+        blob[30:80, 50:100, :3] = [0.1, 0.7, 0.2]           # the model's own patch reaches 10 px past it
+        self.assertIn("does not meet", self.notes(plain, blob, self.fg))
+
+    def test_grow_that_keeps_nothing_is_named(self):
+        self.assertIn("kept only 0.0% of the source", self.notes(self.src, self.bg, self.fg, 300))
+        self.assertNotIn("kept only", self.notes(self.src, self.bg, self.fg))
+
     def test_command(self):
         d = Path(tempfile.mkdtemp(prefix="phw22k-"))
         Image.fromarray(layered.u8(self.src)).save(d / "s.png")
