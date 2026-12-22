@@ -15,6 +15,7 @@ Rungs:
                  PATH; photo uses --preset poster (2026-11-17 bake-off: 0.884 vs 0.840 overlap)
   external     potrace CLI (GPL) and Inkscape object-trace (GPL), optional, never bundled
 """
+import importlib.metadata
 import importlib.util
 import json
 import os
@@ -443,6 +444,15 @@ def vtracer_ok():
     return rung_max() >= 2 and importlib.util.find_spec("vtracer") is not None
 
 
+def crash_hint():
+    """color_precision 8 and binary crash the 0.6.15 binding on Python 3.14 and run on 1.0.0 (measured 2026-12-21)."""
+    try:
+        old = importlib.metadata.version("vtracer").startswith("0.")
+    except importlib.metadata.PackageNotFoundError:
+        return ""
+    return ", vtracer 1.x runs options that crash this version: pip install -U vtracer" if old else ""
+
+
 def run_vtracer(img, opts, timeout=180):
     """VTracer in its own process. Returns (doc, None) or (None, reason)."""
     with tempfile.TemporaryDirectory() as td:
@@ -455,7 +465,7 @@ def run_vtracer(img, opts, timeout=180):
             return None, f"vtracer timed out after {timeout} s"
         if r.returncode or not pout.exists():
             why = (r.stderr or "").strip().splitlines()
-            return None, f"vtracer exited {r.returncode} ({why[-1][-200:] if why else 'the binding crashed'}; options {opts})"
+            return None, f"vtracer exited {r.returncode} ({why[-1][-200:] if why else 'the binding crashed' + crash_hint()}; options {opts})"
         doc = V.read_svg(pout)
     return doc, None
 
