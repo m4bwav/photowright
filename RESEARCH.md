@@ -46,6 +46,13 @@ Noisy: "top background removal tools" listicles, and MCP directories without dat
 
 ## Findings log
 
+### R-20261222-2 · 2026-12-22 · Google's guide for a model that splits layers: keep the original background, use the model's only in the hole
+- Summary: Google's image-generation guide says a layer split redraws the whole background, so untouched pixels move, and advises keeping the original and blending the model's background only inside a grown mask of the foreground layers. `decompose` had the same fault. On photos with a pasted subject (the true background known) and a background redrawn by a local edit model, that rule alone kept a cast shadow the model had removed, showed the model's overall colour shift as a patch, and could not repair a frame the model had recoloured. `--keep-source` therefore follows a removed shadow, takes the overall shift off first, and warns when the area round the subject was recoloured. An independent check then found the shift misread when a subject fills most of the frame (the only part in view was a strip the model had repainted), so it is now used only with half the picture in view, up to 40/255, and when it fits the subject's surroundings; shadows that start further off or are tinted, and objects the model half erased, are named, not repaired. Following every change, or matching the colour of a ring round the hole, made worse pictures and was dropped. Not run on Qwen-Image-Layered itself yet. The guide also notes that empty areas can hold alpha 1 to 5: count alpha under 16 as empty.
+- Track: practice
+- Sources: https://aistudio.google.com/docs/image-generation (Layer compositing tips, Prompting tips for alpha transparency; read 2026-12-22)
+- Magnitude: 0.3
+- Applied: scripts/phw/layered.py (`decompose --keep-source`), skills/photowright/SKILL.md
+
 ### R-20261221-2 · 2026-12-21 · VTracer 1.0.0 is stable on PyPI and drops the call photowright used
 - Summary: VTracer 1.0.0 was released on 2026-11-30 on GitHub and PyPI. Its Python binding has no `convert_image_to_svg_py`; it takes a `Config` and `convert_file`, renames `colormode` to `clustering` and mode `none` to `pixel`. On a machine that ran `pip install vtracer` after that date, every `trace --kind logo|icon|line|photo` would have fallen back to the own tracer with a note blaming a crash. The maintainers list the CPython 3.14 segfault as fixed and `max_colors` as rebuilt on a 3x3 vote. Read from the tagged type stub, binding source and changelog; the 1.0.0 wheel was run later the same day: its default output equals 0.6.15's on the bake-off set, and `Config.poster()` is no better as the photo default ([note](ai-docs/notes/bakeoff/vtracer-pip-1.0.0-2026-12-21.md)).
 - Track: subject
