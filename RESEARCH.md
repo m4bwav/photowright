@@ -96,3 +96,17 @@ Noisy: "top background removal tools" listicles, and MCP directories without dat
 - Sources: https://arxiv.org/abs/2610.34221
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261221-6 · 2026-12-21 · darktable 5.8.0 has its own MCP server; rembg 2.0.94 fixes three silent errors
+- Summary: darktable-mcp drives the raw pipeline headless (module schemas, previews, channel statistics). rembg 2.0.94 stacks multi-mask cut-outs on one canvas, maps cloth labels straight to grey masks, and scales 16-bit PGM input to 8 bits where it used to clip. No script here imports rembg (its U2-Net weights are a listed option only), so nothing to fix; anyone who installs it should take 2.0.94 or later.
+- Track: subject
+- Sources: https://github.com/darktable-org/darktable/releases/tag/release-5.8.0, https://github.com/danielgatis/rembg/releases/tag/v2.0.94
+- Magnitude: minor
+- Applied: C-20261221-2
+
+### R-20261221-7 · 2026-12-21 · SAM 3 masks as training labels for a small cut-out model
+- Summary: A photographer is labelling stones in walls with SAM 3 to train a small network. The thread has no result, dataset or model yet, and SAM 3 weights are gated, so there is nothing to use. The idea itself is standard: label with a big model, train a small one, hold back hand-made masks to test it.
+- Track: subject
+- Sources: https://discuss.pixls.us/t/neural-nets-finding-stones-in-walls/63675
+- Magnitude: minor
+- Applied: none (kept as a note)

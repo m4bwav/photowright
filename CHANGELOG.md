@@ -7,6 +7,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-2 · 2026-12-21 · 0.33.2: darktable-mcp noted
+- because: R-20261221-6
+- files: references/rung2-free-tools.md, kb/tools.json, RESEARCH.md, version fields
+
 ### C-20261221-1 · 2026-12-21 · 0.33.1: `trace` works with VTracer 1.x from pip; version floors and BiRefNet-V2 noted
 - because: R-20261221-2, R-20261221-3, R-20261221-4 in [RESEARCH.md](RESEARCH.md)
 - files: scripts/phw/vtrace.py (VT_CODE, run_vtracer), tests/test_phw4.py (test_vtracer_1x_binding), skills/photowright/SKILL.md (Step 0), references/vectorize.md, references/selection-matting.md, references/rung1-own-code.md, references/rung2-free-tools.md, references/prior-art.md, kb/tools.json, RESEARCH.md (Search plan and Open questions added)

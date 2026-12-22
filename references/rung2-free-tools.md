@@ -81,6 +81,7 @@ Probe pattern: `Get-Command <exe>` / `where.exe <exe>`, then also check default 
 - Adds: scene-referred RAW development (filmic/sigmoid, colour calibration, denoise profiled, lens correction via lensfun), XMP sidecar recipes.
 - Call: `darktable-cli in.CR3 [edits.xmp] out.jpg --core --conf ...`. https://docs.darktable.org/usermanual/stable/en/special-topics/program-invocation/darktable-cli/  Install ~150 MB.
 - Trap: a running darktable GUI locks the library; pass `--core --library :memory:` for parallel runs.
+- Since 5.8.0 it also ships `darktable-mcp`, a headless MCP server: list modules and their parameter schemas, develop an image through a chosen module stack, get a preview or per-channel statistics back, and read history, styles and metadata. Use it when a RAW edit needs several looks; `darktable-cli` with an XMP stays the route for a fixed recipe. Not tried here. https://github.com/darktable-org/darktable/releases/tag/release-5.8.0
 
 ### RawTherapee CLI - not installed
 - Licence: GPL-3.0. https://github.com/Beep6581/RawTherapee/blob/dev/LICENSE

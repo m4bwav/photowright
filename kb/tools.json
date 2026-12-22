@@ -232,7 +232,7 @@
   "installed_here": false,
   "checked": "2026-11-17",
   "source": "https://raw.githubusercontent.com/darktable-org/darktable/master/LICENSE",
-  "notes": "RAW with XMP; --core --library :memory:"
+  "notes": "RAW with XMP; --core --library :memory:; 5.8.0 adds darktable-mcp, a headless MCP server (not tried)"
  },
  {
   "name": "defusedxml",
