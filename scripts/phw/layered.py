@@ -757,6 +757,69 @@ def psnr(a, b):
     return float("inf") if mse == 0 else round(10 * np.log10(1.0 / mse), 2)
 
 
+TRACE = 16 / 255.0   # alpha under this is a leftover of the model, not a picture (Google's guide, see keep_source)
+
+
+def keep_source(rgb, layers, grow, follow=0.06):
+    """Put the source's own pixels back into the background of a model split.
+
+    A layer model repaints the whole background, so texture far from any subject changes too. Only what a
+    foreground layer covered had to be invented: everywhere else the source is the truth. The model's
+    background is kept inside the foreground's alpha grown by `grow` px, plus any area touching it where the
+    model changed the picture on purpose (a cast shadow or reflection it removed: the blurred difference passes
+    `follow`), and fades into the source over grow / 2 px. The model's overall colour shift (the median
+    difference outside the hole) is taken off first, or the patch shows as a lighter or darker spot.
+    Stray alpha under 16/255 in the foreground layers, away from their content, is cleared.
+    Returns (layers, info); info["skipped"] says why nothing was done.
+    harvestwright: google-ai-studio-image-generation https://aistudio.google.com/docs/image-generation tier - 2026-12-22
+    """
+    from .filters import box_blur
+    from .masks import morph
+    from .toolbox import label
+    cover = [float((l[..., 3] > 0.5).mean()) for l in layers]
+    base = max((i for i, c in enumerate(cover) if c >= 0.99), default=None)
+    if base is None:
+        return layers, {"skipped": "no opaque background layer"}
+    fore = np.zeros(rgb.shape[:2], np.float32)
+    for l in layers[base + 1:]:
+        fore = np.maximum(fore, l[..., 3])
+    core_mask = fore >= TRACE
+    if not core_mask.any():
+        return layers, {"skipped": "no foreground above the background layer"}
+    grow = max(1, int(round(grow)))
+    near = morph(core_mask.astype(np.float32), grow, True) > 0.5
+    diff = layers[base][..., :3] - rgb
+    shift = np.median(diff[~near], axis=0) if (~near).any() else np.zeros(3, np.float32)
+    diff = diff - shift
+    soft = np.stack([box_blur(diff[..., i], grow) for i in range(3)], axis=2)
+    lab, _ = label((np.abs(soft).max(axis=2) > follow) | near)
+    ids = np.unique(lab[near])
+    hole = np.isin(lab, ids[ids > 0])
+    followed = hole & ~near
+    if followed.any():   # a soft shadow goes on past the threshold
+        hole |= morph(followed.astype(np.float32), grow, True) > 0.5
+    fade = max(1, grow // 2)
+    # grown by fade first, so the average is 1 all over the hole and exactly 0 past 2 x fade from it
+    w = np.clip(box_blur(morph(hole.astype(np.float32), fade, True), fade), 0, 1).astype(np.float32)
+    w[morph(hole.astype(np.float32), 2 * fade, True) <= 0.5] = 0.0
+    w[hole] = 1.0
+    out = list(layers)
+    bg = layers[base].copy()
+    bg[..., :3] = np.clip(bg[..., :3] - shift, 0, 1)
+    bg[..., :3] = np.where(w[..., None] > 0, rgb + w[..., None] * (bg[..., :3] - rgb), rgb)
+    bg[..., 3] = np.where(w > 0, bg[..., 3], 1.0)
+    out[base] = bg
+    strays = 0
+    for i in range(base + 1, len(layers)):
+        stray = (layers[i][..., 3] > 0) & (layers[i][..., 3] < TRACE) & (w == 0)
+        if stray.any():
+            strays += int(stray.sum())
+            out[i] = np.where(stray[..., None], 0.0, layers[i]).astype(np.float32)
+    return out, {"grow": grow, "background_layer": base + 1, "source_kept": round(float((w == 0).mean()), 4),
+                 "followed": round(float(followed.mean()), 4),
+                 "colour_shift": [round(float(v) * 255, 1) for v in shift], "stray_alpha_cleared": strays}
+
+
 def decompose(rgb, p, used, notes):
     """Return a Doc of RGBA layers (bottom first) for an RGB float image."""
     from . import comfy
@@ -772,6 +835,19 @@ def decompose(rgb, p, used, notes):
                          f"{info['queued_ahead']} jobs ahead, worked at {info['work_size'][0]}x{info['work_size'][1]}")
             notes.append("the model repaints each layer (hidden areas are invented): check the flattened result "
                          "against the source (recomposite_psnr)")
+            if p.get("keep_source") is not None:
+                grow = p["keep_source"] or max(4, 4 * w / info["work_size"][0])   # auto: 4 px at the working size
+                before = composite_doc(Doc(w, h, [Layer(f"l{i}", lay) for i, lay in enumerate(layers)]))
+                layers, kept = keep_source(rgb, layers, grow)
+                if "skipped" in kept:
+                    notes.append(f"--keep-source did nothing: {kept['skipped']}")
+                else:
+                    if kept["followed"] > 0:
+                        notes.append("the model also changed an area beside a subject (a cast shadow or reflection?) "
+                                     "that is in no layer: the flattened image lacks it; look before use")
+                    kept["recomposite_psnr_model"] = psnr(before[..., :3] * before[..., 3:], rgb)
+                    used.add("decompose.keep_source", 1, "own blend of the source into the background layer")
+                p["kept"] = kept
         except comfy.Unavailable as e:
             p["fell_back"] = str(e)
             notes.append(f"fell back: {e}")
@@ -781,6 +857,8 @@ def decompose(rgb, p, used, notes):
         used.add("decompose", 1, "own k-means colour split")
         p["invented_detail"] = False
         notes.append("rung 1 split is by colour only (hard-edged, no hidden areas painted)")
+        if p.get("keep_source") is not None:
+            notes.append("--keep-source: nothing to do, the colour split already uses the source's own pixels")
     doc = Doc(w, h, [Layer(f"{names} {i + 1}", lay) for i, lay in enumerate(layers)], notes)
     return doc
 
@@ -806,7 +884,11 @@ def cmd_decompose(a):
     rgb = (np.repeat(c, 3, axis=2) if c.shape[2] == 1 else c[..., :3]).astype(np.float32)
     if a.layers < 1:
         raise SystemExit("decompose: --layers must be 1 or more")
+    if a.keep_source is not None and a.keep_source < 0:
+        raise SystemExit("decompose: --keep-source must be 0 (automatic) or more pixels")
     p = {"method": a.method, "layers": a.layers, "seed": a.seed, "prompt": a.prompt or "", "steps": a.steps}
+    if a.keep_source is not None:
+        p["keep_source"] = a.keep_source
     notes = list(img.notes)
     doc = decompose(rgb, p, used, notes)
     flat = composite_doc(doc)
@@ -839,6 +921,9 @@ def add_commands(sub, edit):
     p.add_argument("--prompt", help="optional caption of the image for Qwen-Image-Layered")
     p.add_argument("--steps", type=int, default=20)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--keep-source", type=int, nargs="?", const=0, metavar="GROW",
+                   help="keep the source's own pixels in the background layer, and the model's only within GROW px of "
+                   "the lifted subjects and their shadows (no number: sized from the image)")
     p.add_argument("--png", help="also write each layer as PNG plus layers.json into this folder")
     p.set_defaults(fn=cmd_decompose)
 
