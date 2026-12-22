@@ -99,9 +99,9 @@ Continue prompt: [plans/photowright-continue-prompt.md](plans/photowright-contin
 
 ## Waiting on Mark
 
-- ANSWERED and closed 2026-11-17 (all keep; tracer same): askwright set `photowright-stepE-jobs-2026-11-17`, folder [ask/photowright-stepE-jobs-2026-11-17](../ask/photowright-stepE-jobs-2026-11-17) (`ask.py read` it). Six questions: keep/redo for the retouch, card composite, sprite batch, Electrum pixel trace, sun emblem DXF, and VTracer vs own tracer for the emblem. Jobs live outside the repo in D:/m4bwa/Claude/Projects/Ai/photowright-jobs/ (1-retouch, 2-composite, 3-batch, 4-trace; review/ holds the before/after sheets). artwright-judge blind pairs skipped: only one pair existed and it is on the page as a compare question.
+- ANSWERED and closed 2026-11-17 (all keep; tracer same): askwright set `photowright-stepE-jobs-2026-11-17`, folder ask/photowright-stepE-jobs-2026-11-17 (local, not in the repository) (`ask.py read` it). Six questions: keep/redo for the retouch, card composite, sprite batch, Electrum pixel trace, sun emblem DXF, and VTracer vs own tracer for the emblem. Jobs live outside the repo in D:/m4bwa/Claude/Projects/Ai/photowright-jobs/ (1-retouch, 2-composite, 3-batch, 4-trace; review/ holds the before/after sheets). artwright-judge blind pairs skipped: only one pair existed and it is on the page as a compare question.
 
-- ANSWERED and closed 2026-11-17 (see log): askwright set `photowright-setup-2026-11-17`: folder [ask/photowright-setup-2026-11-17](../ask/photowright-setup-2026-11-17) (`ask.py read` it). Asks for the name, public timing, the Photoshop bridge and version, the first-job projects, and installing Potrace/Inkscape/GIMP. Carry on with the guesses in [plans/design.md](plans/design.md) section 8.
+- ANSWERED and closed 2026-11-17 (see log): askwright set `photowright-setup-2026-11-17`: folder ask/photowright-setup-2026-11-17 (local, not in the repository) (`ask.py read` it). Asks for the name, public timing, the Photoshop bridge and version, the first-job projects, and installing Potrace/Inkscape/GIMP. Carry on with the guesses in [plans/design.md](plans/design.md) section 8.
 
 ## Next
 
@@ -120,7 +120,7 @@ Done 2026-11-17: PDF downloaded (personal use, no reposting) to Ai/technique-har
 
 ## What waits on Mark (as of 2026-11-18 session 35)
 
-1. Release and going public: askwright set `photowright-release-2026-11-18` in [ask/photowright-release-2026-11-18](../ask/photowright-release-2026-11-18) (serve with `python D:/m4bwa/Claude/Projects/Ai/askwright/skills/askwright/scripts/ask.py serve D:/m4bwa/Claude/Projects/Ai/photowright/ask/photowright-release-2026-11-18`). He chose "public at release" on 2026-11-17; a yes means: make m4bwav/photowright public, tag v0.21.0, wiki (wikiwright), install, add to Ai/plugin-backlog/existing-plugins.md.
+1. Release and going public: askwright set `photowright-release-2026-11-18` in ask/photowright-release-2026-11-18 (local, not in the repository) (serve with `python D:/m4bwa/Claude/Projects/Ai/askwright/skills/askwright/scripts/ask.py serve D:/m4bwa/Claude/Projects/Ai/photowright/ask/photowright-release-2026-11-18`). He chose "public at release" on 2026-11-17; a yes means: make m4bwav/photowright public, tag v0.21.0, wiki (wikiwright), install, add to Ai/plugin-backlog/existing-plugins.md.
 2. ComfyUI checks: none owed now (SeedVR2, lama, qwen-edit measured 2026-11-18). Still unwired: relight (IC-Light) and layers (layerdiffuse); they need 8199 idle, not Mark.
 3. Owner items on the image-editing everscout beat (Ai/indie-ai-scout/beats/image-editing): study outline approval, 4 candidate metrics.
 4. A live Krita bridge check only if Krita is ever installed.
