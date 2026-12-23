@@ -769,8 +769,9 @@ def fold_films(layers, base):
     not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 4 and more), the layer is not opaque,
     and a fifth of the frame lies near that lowest alpha (under a subject that fills the frame only its soft edge
     does). Alpha up to the film's upper edge goes; what stands above it stays in the layer. The background and the
-    layers under a film take its colour, so the flattened picture stays as it was, to a step of 255 for each film.
-    A film so dense that it was taken for the background layer is first joined with what shows through it.
+    layers under a film take its colour, so over an opaque ground the flattened picture stays as it was, to a step of
+    255 for each film. A film so dense that it was taken for the background layer is first joined with what shows
+    through it; where the ground under it has holes, that moves the flattened picture.
     Returns (layers, number of films), the very same list when there is none."""
     out, films = list(layers), 0
     if base and np.percentile(layers[base][..., 3], 5) <= 1 - TRACE / 4:   # a dense film passed for the background
