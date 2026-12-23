@@ -1,6 +1,6 @@
 # photowright: the image editing and vectorizing plugin continue prompt
 
-Work from `D:\m4bwa\Claude\Projects\Ai\photowright`. The name is a working name; changing it is a small ruling, decide and flag it in the log (rasterwright is the other candidate). Skill descriptions must say editing an existing image and tracing it to vectors, and never claim what the neighbours own: critique and ranking (artwright), pixel art (pixelwright), brand palettes and logos from nothing (brandwright), generating new images (comfyui-gen).
+Work from the repository root. The name is a working name; changing it is a small ruling, decide and flag it in the log (rasterwright is the other candidate). Skill descriptions must say editing an existing image and tracing it to vectors, and never claim what the neighbours own: critique and ranking (artwright), pixel art (pixelwright), brand palettes and logos from nothing (brandwright), generating new images (comfyui-gen).
 
 ## Goal
 
@@ -36,7 +36,7 @@ The work ends when every group above passes its evals with the top rung turned o
    - the "Image editing and vectorizing plugin" entry in `Ai/plugin-backlog/new-plugins.md`;
    - the plugins this one calls and must not duplicate: artwright (`aw.py` measures and critiques, never edits; artwright-judge ranks blind pairs), pixelwright (`pxw.py`: grid snap, palette lock, outlines, tiles, sprite animation), brandwright (brand marks and palettes), comfyui-gen (image models on both hosts; inpaint, upscale and segmentation workflows already wired there), labwright (which host is idle), polywright (SVG to a mesh or a print), chartwright (data charts), sitewright (site images), cinewright (stills and frames from films), askwright (decision pages), everscout (beats), readwright (books);
    - what already exists on this machine that the plugin may reuse instead of rewriting: the SAM scripts under the chainwright plugin cache (`roof_snow_sam.py`), pixelwright's region masks and palette code, artwright's colour and composition measures.
-3. Standing rules are not repeated here. Their sources: `C:/Users/m4bwa/.claude/CLAUDE.md` (pull requests, merging, releases, attribution, worktrees, file links, wrap-up), the chainwright SKILL.md, and the memory index (package size budget, local servers over Artifacts, estimates in agent time, small rulings, tests always allowed, the model download floor, Krea 2 provenance, Meta-gated models, kill by PID only, queue on a busy GPU, README banner).
+3. Standing rules are not repeated here. Their sources: `~/.claude/CLAUDE.md` (pull requests, merging, releases, attribution, worktrees, file links, wrap-up), the chainwright SKILL.md, and the memory index (package size budget, local servers over Artifacts, estimates in agent time, small rulings, tests always allowed, the model download floor, Krea 2 provenance, Meta-gated models, kill by PID only, queue on a busy GPU, README banner).
 
 ## 2. Read answers
 
@@ -146,4 +146,4 @@ Unattended runs use `claude -p`, where ending a turn ends the session: never end
 
 ## 6. Hand over
 
-Run the wrap-up (evergreen-wrapup, if installed; a failure is reported and never blocks), update `ai-docs/log.md` and `ai-docs/HANDOFF.md`, and only then print the start command: `Execute D:/m4bwa/Claude/Projects/Ai/photowright/ai-docs/plans/photowright-continue-prompt.md`, with the folder to start in (`D:/m4bwa/Claude/Projects/Ai`). State goes in HANDOFF.md, never in this file.
+Run the wrap-up (evergreen-wrapup, if installed; a failure is reported and never blocks), update `ai-docs/log.md` and `ai-docs/HANDOFF.md`, and only then print the start command: `Execute ai-docs/plans/photowright-continue-prompt.md`, with the folder to start in (the folder that holds this clone). State goes in HANDOFF.md, never in this file.

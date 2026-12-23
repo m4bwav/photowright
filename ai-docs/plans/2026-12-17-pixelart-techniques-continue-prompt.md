@@ -19,7 +19,7 @@ origin/main; never switch a shared clone. Each repo's AGENTS.md rules apply.
 2. Work the open `left:` lines in harvest-local/candidates/local-pixelart-motion.md (rain, glitch, dissolve,
    block wipe, relight, scanline glint, smoke billow, stipple particles; compare snow and lightning with the
    existing `snow`, `flash` and `strike` first). Each is one harvest item: `hw.py start local <id>` (with
-   `--config D:/m4bwa/Claude/Projects/Ai/harvest-local/harvest.config.json` before the command): `start local <id> --title ... --url "local folder"
+   `--config ../harvest-local/harvest.config.json` before the command): `start local <id> --title ... --url "local folder"
    --targets pixelwright,artwright,<any other plugin it fits>`, after `hw.py similar`. Move the line to an `- item:`
    line, or mark it `left-skip: <reason>`.
 3. Build each winner as a pixelwright effect with offline tests. Measure it against the real piece (a crop, a
@@ -37,4 +37,4 @@ origin/main; never switch a shared clone. Each repo's AGENTS.md rules apply.
   `left:` line for this source and every item has a `done` verdict.
 - At the end: run the evergreen-wrapup, update pixelwright's ai-docs/HANDOFF.md with what shipped and what is left,
   run `chain.py check` on this prompt, and print the same one-line start command:
-  `Execute D:/m4bwa/Claude/Projects/Ai/photowright/ai-docs/plans/2026-12-17-pixelart-techniques-continue-prompt.md`
+  `Execute ai-docs/plans/2026-12-17-pixelart-techniques-continue-prompt.md`

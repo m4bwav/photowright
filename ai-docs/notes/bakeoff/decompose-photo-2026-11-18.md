@@ -8,7 +8,7 @@ Question: does a caption (`--prompt`) help Qwen-Image-Layered separate a real ph
 Source: https://commons.wikimedia.org/wiki/File:Bison_grazing_near_Roosevelt_Arch_in_the_spring_(41562271481).jpg
 Fetched as the 960 px Commons thumbnail, resized to 864x576 (Lanczos). Six bison in the foreground, the stone arch mid-distance, hills and a snowy slope behind. No people.
 
-Files (outside the repo): `D:/m4bwa/Claude/Projects/Ai/photowright-jobs/decompose-photo/` (bison-864.png, noprompt.psd, prompt.psd, PNG layers and contact sheets).
+Files (outside the repo): `../photowright-jobs/decompose-photo/` (bison-864.png, noprompt.psd, prompt.psd, PNG layers and contact sheets).
 
 ## Runs
 

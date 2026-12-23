@@ -1,6 +1,6 @@
 # Books worth distilling
 
-From the image-editing beat's literature list (D:/m4bwa/Claude/Projects/Ai/indie-ai-scout/beats/image-editing), 2026-11-17. Status: lead = not on disk, unread. Buying books waits on Mark. Check disk with `Ai/technique-harvest/scripts/book_harvest.py find`.
+From the image-editing beat's literature list (../indie-ai-scout/beats/image-editing), 2026-11-17. Status: lead = not on disk, unread. Buying books waits on the owner. Check disk with `Ai/technique-harvest/scripts/book_harvest.py find`.
 
 | Title | Author | Status |
 |---|---|---|

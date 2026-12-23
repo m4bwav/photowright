@@ -1,6 +1,6 @@
 # Relight live run (2026-11-18, session 39)
 
-First live run of `phw relight --method iclight` on 8199 (idle, 0 jobs ahead). Source: photowright-jobs/1-retouch/src/crashsite_fin_t95.png (864x480, dusk, plane tail). Outputs and sheet: D:/m4bwa/Claude/Projects/Ai/photowright-jobs/5-relight/.
+First live run of `phw relight --method iclight` on 8199 (idle, 0 jobs ahead). Source: photowright-jobs/1-retouch/src/crashsite_fin_t95.png (864x480, dusk, plane tail). Outputs and sheet: ../photowright-jobs/5-relight/.
 
 | take | rung | time | result |
 |---|---|---|---|

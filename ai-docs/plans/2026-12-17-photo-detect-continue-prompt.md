@@ -1,6 +1,6 @@
 # Continue prompt: photo detector for photowright (sort photographs into a "photos" subfolder)
 
-Work in D:/m4bwa/Claude/Projects/Ai/photowright. One worktree and branch off origin/main for the session
+Work in the repository root. One worktree and branch off origin/main for the session
 (`git worktree add ../photowright-photodetect -b photo-detect origin/main`); never switch the shared clone.
 
 ## Load state
@@ -40,4 +40,4 @@ D:/Backgrounds/photos, keeping subfolders, with a manifest for undo.
   guess applied meanwhile; do not stop for it.
 - At the end: run the evergreen-wrapup, add a dated HANDOFF.md entry (what moved, the threshold, open
   doubts), log events in ai-docs/log/, remove the worktree, and print the same one-line start command:
-  `Execute D:/m4bwa/Claude/Projects/Ai/photowright/ai-docs/plans/2026-12-17-photo-detect-continue-prompt.md`
+  `Execute ai-docs/plans/2026-12-17-photo-detect-continue-prompt.md`

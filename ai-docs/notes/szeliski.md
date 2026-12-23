@@ -1,7 +1,7 @@
 # Szeliski, Computer Vision: Algorithms and Applications (2nd ed.): what it means for photowright
 
 Read 2026-11-17 (chapters 2, 3, 8 and 10; 7 and 9 by title only). Full paraphrased notes, section list and checks:
-D:/m4bwa/Claude/Projects/Ai/technique-harvest/ai-docs/books/szeliski-cvaa-2e/notes.md. The PDF is personal-use
+../technique-harvest/ai-docs/books/szeliski-cvaa-2e/notes.md. The PDF is personal-use
 only and stays in technique-harvest/books-cache; nothing from it is copied here.
 
 Most of the book's classic methods are already in phw (linear light, premultiplied neighbour filters, Lanczos,
