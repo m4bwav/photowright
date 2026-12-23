@@ -10,6 +10,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 Every entry below is in a tagged release; the version is in each heading.
 
+### C-20261223-1 · 2026-12-23 · 0.34.1: a caller's list stays whole: ffmpeg gets no standard input
+- because: ffmpeg reads key presses from the input it inherits. In a shell loop such as `while read f; do ... "$f"; done` it took file names out of the list (of five names two were left), and a `q` in there ended a file early with exit code 0; `phw frames` wrote 933 of 2,250 frames.
+- files: scripts/phw/docio.py, scripts/phw/pixelart.py, tests/test_child_stdin.py, version fields
+
 ### C-20261222-3 · 2026-12-22 · 0.34.0: an option value may start with a minus on every Python
 - because: Python before 3.14 refused `--light -200,20,60` and `--shift -3,2` with "expected one argument": argparse took anything after a minus for an option unless it was a plain number. On 3.14 the same command ran.
 - files: scripts/phw/core.py (`_Parser`), tests/test_phw12.py

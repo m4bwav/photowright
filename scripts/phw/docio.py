@@ -84,7 +84,7 @@ def load_hook(path, used=None):
     tool, exe = find_tool(k)
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "page.png"
-        r = subprocess.run(render_cmd(k, tool, exe, src, idx, out), capture_output=True, text=True)
+        r = subprocess.run(render_cmd(k, tool, exe, src, idx, out), capture_output=True, text=True, stdin=subprocess.DEVNULL)
         if r.returncode != 0 or not out.exists():
             what = "frame" if k == "video" else "page"
             raise SystemExit(f"{tool} could not render {what} {'' if idx is None else idx} of {src}: "
@@ -112,7 +112,7 @@ def cmd_frames(a):
     if a.max:
         cmd += ["-frames:v", str(a.max)]
     cmd.append(str(out / "frame_%05d.png"))
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     files = sorted(out.glob("frame_*.png"))
     if r.returncode != 0 or not files:
         raise SystemExit(f"ffmpeg wrote no frames: {(r.stderr or '').strip()[:300]}")
