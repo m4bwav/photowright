@@ -1523,5 +1523,20 @@
   "checked": "2026-12-17",
   "source": "https://github.com/openai/CLIP",
   "notes": "phw photo rung 3 via photo_clip.py in PHW_TORCH_PYTHON (here the ComfyUI venv); ~4 files/s on the RTX 5060 Ti including file reads"
+ },
+ {
+  "name": "Steppe 2.0 (Steppe-AyVAE-2D, AyVAE-2D)",
+  "kind": "upscaler",
+  "code_licence": "MIT",
+  "weights_licence": "MIT (upscalers and AyVAE); translators: Apache-2.0 for FLUX.1, FLUX.2 and Wan 2.1, Qwen Research (non-commercial) for Qwen-Image 2.1, MiniMax community licence for H3",
+  "needs_account_key_or_gate": false,
+  "output_sellable": true,
+  "install_size": "364 MB codec + 41 MB to 1.0 GB upscaler",
+  "rung": 3,
+  "default_ok": false,
+  "on_disk_here": false,
+  "checked": "2026-12-23",
+  "source": "https://github.com/TensorForger/ComfyUI-Steppe",
+  "notes": "not run; scored from the author's published outputs (references/upscale-restore.md); the ComfyUI loaders download missing weights on first use"
  }
 ]

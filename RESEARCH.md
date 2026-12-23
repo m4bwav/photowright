@@ -6,7 +6,7 @@ Topic: image editing tools (Photoshop features and free equivalents), matting an
 
 ## Current understanding
 
-The sourced research lives in [references/](references/) (13 files, checked 2026-11-16/17) and licence rows in [kb/tools.json](kb/tools.json) (110 rows). This section is the summary a refresh checks.
+The sourced research lives in [references/](references/) (13 files, checked 2026-11-16/17) and licence rows in [kb/tools.json](kb/tools.json) (111 rows). This section is the summary a refresh checks.
 
 - Settled: colour management, linear-light resampling, bit depth and alpha rules R1-R26 ([image-fundamentals.md](references/image-fundamentals.md)); Poisson blending, PatchMatch fill, GrabCut, homography ([retouch-fill.md](references/retouch-fill.md), [selection-matting.md](references/selection-matting.md), [transform-merge.md](references/transform-merge.md)); SVG subset, DXF R12, PDF and EPS ([vector-formats.md](references/vector-formats.md)); PSD and ORA layouts ([layered-formats.md](references/layered-formats.md)).
 - Moving: matting and upscaling models (BiRefNet v1 is still the general-use default although V2's benchmark weights are out; Real-ESRGAN and successors, [upscale-restore.md](references/upscale-restore.md)); tracers (VTracer 1.0.0 is stable and is what pip installs, with a new Python API; Potrace, AI vectorizers, [vectorize.md](references/vectorize.md)); agent image-editing skills and MCP servers ([prior-art.md](references/prior-art.md)).
@@ -45,6 +45,13 @@ Testing:
 Noisy: "top background removal tools" listicles, and MCP directories without dates.
 
 ## Findings log
+
+### R-20261223-3 · 2026-12-23 · Upscalers change what the source already showed: one round of back-projection brings it back (from Steppe 2.0)
+- Summary: Steppe 2.0 upscales 2x in the latent space of its own image VAE, AyVAE, in one step (MIT). Its card says lettering and small faces can change and scores a lower PSNR than bicubic. The author publishes source, output and true photo, so any upscaler can be scored on them. SeedVR2 and Real-ESRGAN have the same fault: shrunk back, their results miss the source by 26 to 41 dB, where Lanczos misses by 37 to 49. Adding the enlarged difference once raised PSNR and SSIM on 18 of 18 tuning pairs and 15 of 15 held-out Kodak pairs. It returns noise and undoes sharpening on damaged sources and does not repair rewritten lettering, so it is a flag. Encoded values beat linear light on 8 of 8 pairs (the sources were shrunk in encoded values). Three rounds added 0.1 to 0.6 dB on clean sources and cost more on noisy ones.
+- Track: subject
+- Sources: https://www.reddit.com/r/StableDiffusion/comments/1yq3zyn/ (thread not readable, the author's pages read instead), https://github.com/TensorForger/ComfyUI-Steppe , https://huggingface.co/TensorForger/Steppe-AyVAE-2D/blob/main/BENCHMARK.md , https://doi.org/10.1016/1049-9652%2891%2990045-L
+- Magnitude: 0.3
+- Applied: scripts/phw/transform.py (`upscale --match-source`, `--method file`, `back_psnr`), references/upscale-restore.md, kb/tools.json
 
 ### R-20261222-2 · 2026-12-22 · Google's guide for a model that splits layers: keep the original background, use the model's only in the hole
 - Summary: Google's image-generation guide says a layer split redraws the whole background, so untouched pixels move, and advises keeping the original and blending the model's background only inside a grown mask of the foreground layers. `decompose` had the same fault. On photos with a pasted subject (the true background known) and a background redrawn by a local edit model, that rule alone kept a cast shadow the model had removed, showed the model's overall colour shift as a patch, and could not repair a frame the model had recoloured. `--keep-source` therefore follows a removed shadow, takes the overall shift off first, and warns when the area round the subject was recoloured. An independent check then found the shift misread when a subject fills most of the frame (the only part in view was a strip the model had repainted), so it is now used only with half the picture in view, up to 40/255, and when it fits the subject's surroundings; shadows that start further off or are tinted, and objects the model half erased, are named, not repaired. Following every change, or matching the colour of a ring round the hole, made worse pictures and was dropped. Not run on Qwen-Image-Layered itself yet. The guide also notes that empty areas can hold alpha 1 to 5: count alpha under 16 as empty.
