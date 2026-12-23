@@ -80,5 +80,5 @@ These stay with the neighbours: critique and ranking (artwright), pixel-art clea
 1. The name: photowright (guess) or rasterwright.
 2. Public or private repo (guess: private until release, then public like its siblings).
 3. Is a Photoshop bridge wanted at all, and which version does he have? (guess: build last, off by default)
-4. Which of his projects to serve first for Step E (guess: Arvum Electrum sprites for the trace, a family-free photo for retouch)
+4. Which of his projects to serve first for Step E (guess: a game's sprites for the trace, a family-free photo for retouch)
 5. Installing Potrace / Inkscape / GIMP for the comparison runs (guess: no; VTracer and own code only)

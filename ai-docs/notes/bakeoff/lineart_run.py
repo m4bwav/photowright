@@ -1,5 +1,5 @@
 import subprocess,time,json,re,sys
-PHW="D:/m4bwa/Claude/Projects/Ai/photowright-s50/scripts/phw.py"; LT="D:/m4bwa/Claude/Projects/Ai/photowright-lab/lineart-venv/Scripts/lineart-trace.exe"
+PHW="scripts/phw.py"; LT="../photowright-lab/lineart-venv/Scripts/lineart-trace.exe"
 for f in ["scan"]:
     for t,cmd in [("own",["python",PHW,"trace",f+".png","-o",f+".own.svg","--kind","centreline"]),("ltdn",[LT,f+".png","--svg","-q","--denoise","-o",f+".ltdn.svg"])]:
         a=time.time(); subprocess.run(cmd,capture_output=True); dt=time.time()-a

@@ -24,7 +24,7 @@ The pip package's default output equals 0.6.15's on the bake-off set, so `trace`
 VTracer 1.0.0 has no `convert_image_to_svg_py`, so the subprocess now uses `Config` when the old call is missing and maps the 0.6 option names. A failed run reports the binding's own last error line instead of always saying it crashed. BiRefNet v1 stays the cut-out default.
 
 ### C-20261218-1 · 2026-12-18 · 0.33.0: `pixelart` reads videos
-- because: the 2026-12-17 wallpaper sort skipped all 22 mp4s in the folder (image extensions only); 6 were pixel art (harvestwright L-091).
+- because: the 2026-12-17 wallpaper sort skipped all 22 mp4s in the folder (image extensions only); 6 were pixel art (harvestwright:L-091).
 - files: scripts/phw/pixelart.py (VIDEO_EXTS, video_frames, `videos` in the result), tests/test_phw_video.py, plugin.json, core.py VERSION
 Videos are read as 4 frames through ffmpeg; codec blur lowers their scores, so every video under the threshold is listed for a look by eye.
 
