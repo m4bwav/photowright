@@ -773,7 +773,7 @@ def fold_films(layers, base):
     A film so dense that it was taken for the background layer is first joined with what shows through it.
     Returns (layers, number of films), the very same list when there is none."""
     out, films = list(layers), 0
-    if base and np.percentile(layers[base][..., 3], 5) <= 1 - TRACE / 4:   # a dense film passed for the background layer
+    if base and np.percentile(layers[base][..., 3], 5) <= 1 - TRACE / 4:   # a dense film passed for the background
         (h, w), films = layers[base].shape[:2], 1
         out[base] = composite_doc(Doc(w, h, [Layer("", l) for l in layers[:base + 1]])).astype(np.float32)
     for i in range(base + 1, len(layers)):
