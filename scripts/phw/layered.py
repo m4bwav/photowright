@@ -918,7 +918,8 @@ def decompose(rgb, p, used, notes):
                                      "(too little in view, too large, or not so near the subject): the patch keeps the model's")
                     if kept["source_kept"] < 0.05:
                         notes.append(f"--keep-source kept only {kept['source_kept']:.1%} of the source: the subjects and "
-                                     f"GROW ({kept['grow']} px) cover the rest")
+                                     f"GROW ({kept['grow']} px) cover the rest, or the model put the ground itself into "
+                                     "an upper layer: look at the layers, try another --seed")
                     if kept["follow_refused"]:
                         notes.append("the model lightened a large area beside a subject: not taken for a shadow, "
                                      "the source's pixels stay there; look for a left-over shadow")
