@@ -5,6 +5,8 @@ Rungs:
   warp         1 own mesh/grid warp, bilinear sampling in linear light   | 2 OpenCV remap
   perspective  1 own 4-point homography (DLT) + bilinear sampling        | 2 OpenCV warpPerspective
   upscale      1 Lanczos in linear light (invents no detail)             | 3 Real-ESRGAN x4plus or SeedVR2 via ComfyUI
+               --match-source: one round of back-projection against the source (harvestwright: 1yq3zyn-steppe2-ayvae
+               https://www.reddit.com/r/StableDiffusion/comments/1yq3zyn/ tier - 2026-12-23)
   stitch       2 OpenCV Stitcher; rung 1 refuses (no own feature matcher and bundle adjuster)
   stack        1 own Laplacian pyramids: exposure fusion (Mertens 2007) and focus stacking
                2 OpenCV createMergeMertens on request
@@ -14,6 +16,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from . import core
 from .core import OPS, Used, load, probe, save, out_for, floats, to_lin, to_enc
@@ -186,20 +189,68 @@ def op_perspective(img, p, used):
 
 
 # ---------------------------------------------------------------- upscale
+def _resample(c, w, h, filt):
+    return np.stack([np.asarray(Image.fromarray(c[..., k].astype(np.float32), "F").resize((w, h), filt))
+                     for k in range(c.shape[2])], axis=2)
+
+
+def back_psnr(big, small):
+    """How far the enlargement, shrunk to the source's size, is from the source (dB; higher is closer)."""
+    d = _resample(big, small.shape[1], small.shape[0], Image.LANCZOS) - small
+    return round(float(10 * np.log10(1 / max(float((d ** 2).mean()), 1e-10))), 1)
+
+
+def match_source(big, small):
+    """One round of back-projection (Irani and Peleg 1991): shrink the enlargement, enlarge what is missing against
+    the source, add it. Encoded values, not linear light: closer to the true photo (R-20261223-3)."""
+    d = small - _resample(big, small.shape[1], small.shape[0], Image.LANCZOS)
+    return np.clip(big + _resample(d, big.shape[1], big.shape[0], Image.BICUBIC), 0, 1)
+
+
+def _invented(img, r, rgb, res, p):
+    """Finish a model's enlargement: score it against the source, pull it back if asked, add the Lanczos alpha."""
+    src = rgb[..., :3]
+    p["back_psnr"] = back_psnr(res, src)
+    note = f"shrunk back to the source's size it differs from the source by {p['back_psnr']} dB (higher is closer)"
+    if p.get("match_source"):
+        res = match_source(res, src)
+        p["back_psnr_matched"] = back_psnr(res, src)
+        note += (f", {p['back_psnr_matched']} dB after --match-source; it returns the source's noise, blur and JPEG "
+                 "marks too, and does not repair lettering the model rewrote")
+    if img.color().shape[2] == 1:
+        res = res.mean(axis=2, keepdims=True)
+    px = np.concatenate([res, r.px[..., img.color().shape[2]:]], axis=2) if img.alpha else res
+    p["invented_detail"] = True
+    out = r.copy(px=px.astype(np.float32))
+    out.notes.append(note)
+    return out
+
+
 def op_upscale(img, p, used):
     r = core.op_resize(img, {"width": p["width"], "height": p["height"], "filter": "lanczos"}, used)
+    if p.get("method") == "file":
+        c = img.color()
+        rgb = c if c.shape[2] >= 3 else np.repeat(c, 3, axis=2)
+        big = load(p["others"][0])
+        res = big.color()
+        res = res[..., :3] if res.shape[2] >= 3 else np.repeat(res, 3, axis=2)
+        if res.shape[:2] != (int(p["height"]), int(p["width"])):
+            raise ValueError(f"upscale: {p['others'][0]} is {res.shape[1]}x{res.shape[0]}, the step says "
+                             f"{p['width']}x{p['height']}")
+        if (big.icc or None) != (img.icc or None):
+            r.notes.append("the enlargement carries another colour profile than the source: convert one first, or the "
+                           "comparison and --match-source shift its colours")
+        used.add("upscale", 1, "enlargement read from a file")
+        return _invented(img, r, rgb, res, p)
     if p.get("method") == "realesrgan":
         from . import comfy
         try:
             c = img.color()
             rgb = c if c.shape[2] >= 3 else np.repeat(c, 3, axis=2)
             res, info = comfy.esrgan_upscale(rgb[..., :3], p["width"], p["height"])
-            if c.shape[2] == 1:
-                res = res.mean(axis=2, keepdims=True)
-            px = np.concatenate([res, r.px[..., c.shape[2]:]], axis=2) if img.alpha else res
             used.add("upscale", 3, f"ComfyUI Real-ESRGAN ({info['model']})")
-            p.update(model=info["model"], invented_detail=True)
-            out = r.copy(px=px.astype(np.float32))
+            p.update(model=info["model"])
+            out = _invented(img, r, rgb, res, p)
             out.notes.append(f"rung 3 Real-ESRGAN via {info['server']}: {info['seconds']} s, {info['queued_ahead']} jobs ahead")
             out.notes.append("Real-ESRGAN invents detail (sharper edges, lower PSNR than Lanczos): check text and faces "
                              "against the source before use (alpha, if any, is Lanczos)")
@@ -214,12 +265,9 @@ def op_upscale(img, p, used):
             rgb = c if c.shape[2] >= 3 else np.repeat(c, 3, axis=2)
             res, info = comfy.seedvr2_upscale(rgb[..., :3], p["width"], p["height"], int(p.get("seed", 0)),
                                               p.get("size", "3b"))
-            if c.shape[2] == 1:
-                res = res.mean(axis=2, keepdims=True)
-            px = np.concatenate([res, r.px[..., c.shape[2]:]], axis=2) if img.alpha else res
             used.add("upscale", 3, f"ComfyUI SeedVR2 ({info['model']})")
-            p.update(model=info["model"], seed=info["seed"], invented_detail=True)
-            out = r.copy(px=px.astype(np.float32))
+            p.update(model=info["model"], seed=info["seed"])
+            out = _invented(img, r, rgb, res, p)
             out.notes.append(f"rung 3 SeedVR2 via {info['server']}: {info['seconds']} s, {info['queued_ahead']} jobs ahead")
             out.notes.append("SeedVR2 invents detail: check text and faces against the source before use "
                              "(alpha, if any, is Lanczos)")
@@ -227,6 +275,8 @@ def op_upscale(img, p, used):
         except comfy.Unavailable as e:
             r.notes.append(f"fell back: {e}")
             p["fell_back"] = str(e)
+    if p.get("match_source"):
+        r.notes.append("--match-source skipped: this is the Lanczos enlargement, which already keeps to the source")
     r.notes.append("Lanczos in linear light: no detail invented. A rung 3 model would invent detail; flag text and faces then.")
     p["invented_detail"] = False
     return r
@@ -519,10 +569,27 @@ def cmd_perspective(a):
 
 
 def cmd_upscale(a):
-    from PIL import Image, ImageOps
+    from PIL import ImageOps
     with Image.open(a.input) as im:
         w, h = ImageOps.exif_transpose(im).size
-    if a.width:
+    if (a.method == "file") != bool(a.enlarged):
+        raise SystemExit("upscale: --method file and --enlarged FILE go together")
+    if a.match_source and a.method == "lanczos":
+        raise SystemExit("upscale: --match-source is for a model's enlargement (--method seedvr2, realesrgan or file); "
+                         "Lanczos already keeps to the source")
+    if a.method == "file":
+        if a.width or a.height:
+            raise SystemExit("upscale: with --method file the size is the file's own, leave out --width and --height")
+        try:
+            with Image.open(a.enlarged) as im:
+                nw, nh = ImageOps.exif_transpose(im).size
+        except OSError as e:
+            raise SystemExit(f"upscale: cannot read --enlarged {a.enlarged} ({e.strerror or 'not a readable image'})")
+        if nw < w or nh < h:
+            raise SystemExit(f"upscale: {a.enlarged} ({nw}x{nh}) is smaller than the source ({w}x{h})")
+        if abs(nw / w - nh / h) > 0.02 * nw / w:
+            raise SystemExit(f"upscale: {a.enlarged} ({nw}x{nh}) has another shape than the source ({w}x{h}); crop one to fit")
+    elif a.width:
         nw = a.width
         nh = a.height or max(1, round(h * a.width / w))
     else:
@@ -530,6 +597,10 @@ def cmd_upscale(a):
     p = {"width": nw, "height": nh, "method": a.method, "invented_detail": False}
     if a.method == "seedvr2":
         p.update(seed=a.seed, size=a.size)
+    if a.method == "file":
+        p["others"] = [str(Path(a.enlarged).resolve())]
+    if a.match_source:
+        p["match_source"] = True
     return one_step(a, "upscale", p)
 
 
@@ -576,9 +647,14 @@ def add_commands(sub, edit):
     p.add_argument("--scale", type=float, default=2.0)
     p.add_argument("--width", type=int)
     p.add_argument("--height", type=int)
-    p.add_argument("--method", choices=("lanczos", "seedvr2", "realesrgan"), default="lanczos")
+    p.add_argument("--method", choices=("lanczos", "seedvr2", "realesrgan", "file"), default="lanczos",
+                   help="file: take --enlarged, a picture another upscaler made from this input (the size is "
+                   "that file's, --scale has no effect)")
     p.add_argument("--model", dest="method", choices=("seedvr2",), help="same as --method seedvr2")
     p.add_argument("--size", choices=("3b", "7b"), default="3b", help="SeedVR2 weights (7b: slower, ~16 GB VRAM)")
+    p.add_argument("--enlarged", metavar="FILE", help="with --method file: the finished enlargement")
+    p.add_argument("--match-source", action="store_true", help="pull a model's enlargement back to the source: shrink "
+                   "it, add what is missing (clean, sharp sources only: noise and blur come back too)")
     p.add_argument("--seed", type=int, default=0)
     p = edit("relight", cmd_relight, "relight by prompt and light direction: IC-Light + Depth Anything V2 Small via "
              "ComfyUI (rung 3); falls back to an own directional ramp (rung 1)")

@@ -32,7 +32,7 @@ Every result lists the rung and tool used for each step (`used`). Report it in o
 | Look: brightness, colour, crop, size, sharpness, noise | `inspect`, `adjust`, `crop`, `rotate`, `resize`, `sharpen`, `denoise`, `convert` | [image-fundamentals.md](../../references/image-fundamentals.md) (linear light, profiles, bit depth) |
 | Select, mask, cut out, background removal | `select`, `mask`, `cutout` | [selection-matting.md](../../references/selection-matting.md) |
 | Fix: spots, objects, red eye, scratches, old photo | `heal`, `clone`, `remove`, `fill`, `restore` | [retouch-fill.md](../../references/retouch-fill.md) |
-| Geometry and merge: warp, perspective, upscale, stack, panorama, wall texture from 360 panoramas | `warp`, `perspective`, `upscale`, `stack`, `stitch`, `facade` | [transform-merge.md](../../references/transform-merge.md), [upscale-restore.md](../../references/upscale-restore.md) |
+| Geometry and merge: warp, perspective, upscale, stack, panorama, wall texture from 360 panoramas | `warp`, `perspective`, `upscale` (after a model on a clean source: `--match-source`), `stack`, `stitch`, `facade` | [transform-merge.md](../../references/transform-merge.md), [upscale-restore.md](../../references/upscale-restore.md) |
 | Layers, PSD, ORA, blend modes, text, shadows | `layers <recipe>`, `open` | [layered-formats.md](../../references/layered-formats.md): read before building or opening a PSD |
 | Many files at once | `batch` (dry run until `--apply`), `run` to replay a recipe | |
 | Find pixel art in a folder (stills, animated GIF/WebP; upscaled by whole or fractional factors, or 1x) | `pixelart DIR --move-to DIR/pixel-art` (dry run until `--apply`; `--undo <manifest>`; `--report r.json` keeps every score) | |
