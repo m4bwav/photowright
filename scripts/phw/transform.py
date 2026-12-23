@@ -580,8 +580,11 @@ def cmd_upscale(a):
     if a.method == "file":
         if a.width or a.height:
             raise SystemExit("upscale: with --method file the size is the file's own, leave out --width and --height")
-        with Image.open(a.enlarged) as im:
-            nw, nh = ImageOps.exif_transpose(im).size
+        try:
+            with Image.open(a.enlarged) as im:
+                nw, nh = ImageOps.exif_transpose(im).size
+        except OSError as e:
+            raise SystemExit(f"upscale: cannot read --enlarged {a.enlarged} ({e.strerror or 'not a readable image'})")
         if nw < w or nh < h:
             raise SystemExit(f"upscale: {a.enlarged} ({nw}x{nh}) is smaller than the source ({w}x{h})")
         if abs(nw / w - nh / h) > 0.02 * nw / w:
@@ -645,7 +648,8 @@ def add_commands(sub, edit):
     p.add_argument("--width", type=int)
     p.add_argument("--height", type=int)
     p.add_argument("--method", choices=("lanczos", "seedvr2", "realesrgan", "file"), default="lanczos",
-                   help="file: take --enlarged, a picture another upscaler made from this input")
+                   help="file: take --enlarged, a picture another upscaler made from this input (the size is "
+                   "that file's, --scale has no effect)")
     p.add_argument("--model", dest="method", choices=("seedvr2",), help="same as --method seedvr2")
     p.add_argument("--size", choices=("3b", "7b"), default="3b", help="SeedVR2 weights (7b: slower, ~16 GB VRAM)")
     p.add_argument("--enlarged", metavar="FILE", help="with --method file: the finished enlargement")

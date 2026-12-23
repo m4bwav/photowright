@@ -123,6 +123,7 @@ class MatchSource(unittest.TestCase):
         for args, word in (((self.src, "--match-source"), "for a model's enlargement"),
                            ((self.src, "--method", "file"), "go together"),
                            ((self.src, "--enlarged", self.big), "go together"),
+                           ((self.src, "--method", "file", "--enlarged", self.d / "none.png"), "cannot read"),
                            ((self.src, "--method", "file", "--enlarged", self.big, "--width", 200), "file's own"),
                            ((self.src, "--method", "file", "--enlarged", small), "smaller than the source"),
                            ((self.src, "--method", "file", "--enlarged", wide), "another shape")):

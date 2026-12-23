@@ -46,6 +46,9 @@ Measured 2026-12-23 against true photos, PSNR and SSIM on luma. Tuning set: six 
 | SeedVR2 7B | 22.58 | 25.46 | 0.665 | 0.790 |
 | SeedVR2 3B | 21.33 | 25.08 | 0.620 | 0.784 |
 | Real-ESRGAN x4plus | 27.02 | 28.58 | 0.831 | 0.867 |
+| Lanczos (no model) | 27.63 | | 0.849 | |
+
+On a clean source the flag makes SeedVR2 more faithful, not more faithful than Lanczos, so use a model there for texture, not for accuracy.
 
 - Both scores rose on 15 of 15 Kodak pairs, and on all 18 Axis-V1 pairs (SeedVR2 7B, Real-ESRGAN and Steppe outputs). Matching only the mean and contrast of each channel gave under 0.7 dB on the five pairs tried, so the gain is not just colour.
 - Use it on a clean, sharp source: a render, a scan, a photo that was only shrunk. A source with noise (sigma 8) got its noise back: SSIM fell on 5 of 6. On a blurred source it undid the sharpening: PSNR fell on 2 of 6 and the added edges fitted the photo worse on 6 of 6. That is why it is off by default.
