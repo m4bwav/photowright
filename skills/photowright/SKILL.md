@@ -3,7 +3,7 @@ name: photowright
 description: "Photoshop-like edits on an existing image from the command line, free tools first: levels, colour, crop, resize, sharpen, background removal, heal, object removal, content-aware fill, restore, perspective, upscale, panoramas, layers, PSD, batch over a folder; and tracing raster to SVG, PDF or DXF for a laser cutter. Use on 'brighten this photo', 'remove the background', 'fix the perspective', 'open this PSD', 'vectorize my logo'. Also 'refresh photowright'. Not critique or ranking (artwright), pixel art (pixelwright), brand marks from nothing (brandwright) or new images (comfyui-gen)."
 license: MIT
 metadata:
-  version: 0.34.0
+  version: 0.34.1
 ---
 
 # photowright

@@ -221,14 +221,14 @@ def video_frames(path, n=4):
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         raise RuntimeError("video needs ffmpeg and ffprobe on PATH")
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                         capture_output=True, text=True).stdout.strip()
+                         capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.strip()
     dur = float(out) if out.replace(".", "", 1).isdigit() else 1.0
     frames = []
     with tempfile.TemporaryDirectory() as td:
         for i in range(n):
             o = Path(td, f"f{i}.png")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{dur * (i + 0.5) / n:.3f}", "-i", str(path),
-                            "-frames:v", "1", str(o)], capture_output=True)
+                            "-frames:v", "1", str(o)], capture_output=True, stdin=subprocess.DEVNULL)
             if o.exists():
                 with Image.open(o) as im:
                     frames.append(im.convert("RGB"))
