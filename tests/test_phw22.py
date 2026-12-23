@@ -241,6 +241,10 @@ class KeepSource(unittest.TestCase):
             out, n = layered.fold_films(layers, 0)
             self.assertEqual(n, 0, (margin, soft))
             self.assertIs(out, layers)
+        yy, xx = np.mgrid[:64, :64] - 31.5   # a card with round corners: its 5th percentile of alpha is 0.895, near opaque
+        edge = 17.5 - np.hypot(np.maximum(abs(xx) - 16.5, 0), np.maximum(abs(yy) - 16.5, 0))
+        card = np.dstack([np.full((64, 64, 3), 0.7), np.clip(edge / 5 + 0.5, 0, 1)]).astype(np.float32)
+        self.assertEqual(layered.fold_films([np.ones((64, 64, 4), np.float32), card], 0)[1], 0)
 
     def test_film_and_soft_subject_in_one_layer_keep_the_picture(self):
         yy, xx = np.mgrid[:120, :160]
@@ -258,6 +262,19 @@ class KeepSource(unittest.TestCase):
             self.assertEqual(n, 1)
             self.assertLess(float(np.abs(flat(out) - flat(layers)).max()), 1.1 / 255)
             self.assertGreater(float(out[1][60, 75, 3]), 0.45)   # the subject stays in its layer
+
+    def test_dense_film_taken_for_the_background_layer(self):
+        """A film over alpha 0.5 covers the frame like a background: what shows through it belongs to it."""
+        full = lambda v, a: np.dstack([np.full((120, 160, 3), v, np.float32), np.full((120, 160), a, np.float32)])
+        flat = lambda ls: layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(ls)]))
+        ball = self.fg.copy()
+        for films in ([full(0.4, 0.7)], [full(0.4, 0.7), full(0.5, 0.3)], [full(0.2, 0.93), full(0.5, 0.05)]):
+            under = [full(0.9, 1)] + films
+            src = flat(under + [ball])[..., :3]
+            out, info = layered.keep_source(src, under + [ball], 4)
+            self.assertEqual((info["films_folded"], info["background_layer"]), (len(films), 2))
+            self.assertLess(float(np.abs(flat(out)[..., :3] - src).max()), 1.5 / 255)
+            self.assertLess(float(np.abs(out[1][..., :3] - flat(under)[..., :3]).max()), 1.5 / 255)
 
     def test_film_is_named(self):
         src, _, layers, _, _ = self.film()
