@@ -764,8 +764,8 @@ TRACE = 16 / 255.0   # alpha under this is a leftover of the model, not a pictur
 def fold_films(layers, base):
     """Move a translucent film that covers the whole frame out of the foreground layers into the background layer.
 
-    On a plain ground the layer model may paint the background too light and lay a grey film of alpha 0.4 over
-    everything to make up for it, or leave an uneven haze of alpha 0.02 to 0.09. The source holds the sum, so a film
+    On a plain ground the layer model may paint the background too light and lay a translucent grey film over
+    everything to make up for it, or leave a faint uneven haze. The source holds the sum, so a film
     is background, not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 4 and more) but the
     layer is not opaque. Alpha up to the film's upper edge goes; what stands above it stays in the layer. The
     flattened picture does not change: the background and the layers under a film take its colour.

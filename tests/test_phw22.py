@@ -164,8 +164,8 @@ class KeepSource(unittest.TestCase):
             self.assertEqual("near a subject that the source keeps" in self.notes(src, bg, fg), named, size)
 
     def film(self):
-        """The model's real split of a ball on a plain ground: too light a background, a haze with the shadow in it,
-        a grey film over everything, the ball. They flatten to about the source."""
+        """A made-up split of a ball on a plain ground, of the kind the model makes: too light a background, a haze with
+        the shadow in it, a grey film over everything, the ball. They flatten to about the source."""
         yy, xx = np.mgrid[:120, :160]
         rng = np.random.default_rng(4)
         true = np.full((120, 160, 3), 0.7, np.float32)
