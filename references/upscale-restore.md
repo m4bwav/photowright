@@ -39,23 +39,16 @@ Community upscalers on OpenModelDB each carry their own licence; check per model
 <!-- harvestwright: 1yq3zyn-steppe2-ayvae https://www.reddit.com/r/StableDiffusion/comments/1yq3zyn/ tier - 2026-12-23 -->
 `upscale IN --method seedvr2 --match-source`, or for a picture any other upscaler made from IN: `upscale IN --method file --enlarged BIG.png --match-source`. One round of back-projection (Irani and Peleg 1991, https://doi.org/10.1016/1049-9652%2891%2990045-L): shrink the enlargement to the source's size, enlarge what is missing, add it.
 
-Measured 2026-12-23 against true photos, PSNR and SSIM on luma. Tuning set: six Axis-V1 photos (refine-axis, CC BY 4.0) in the source and output pairs that Steppe's author publishes. Held out: Kodak photos 1, 5, 8, 19 and 23 (http://r0k.us/graphics/kodak/), shrunk to half with Lanczos.
-
-| Kodak, mean of five | PSNR before | after | SSIM before | after |
-|---|---:|---:|---:|---:|
-| SeedVR2 7B | 22.58 | 25.46 | 0.665 | 0.790 |
-| SeedVR2 3B | 21.33 | 25.08 | 0.620 | 0.784 |
-| Real-ESRGAN x4plus | 27.02 | 28.58 | 0.831 | 0.867 |
-| Lanczos (no model) | 27.63 | | 0.849 | |
+Tried 2026-12-23 against true photos, tuned on six Axis-V1 photos (refine-axis, CC BY 4.0) and held out on Kodak photos 1, 5, 8, 19 and 23 (http://r0k.us/graphics/kodak/), shrunk to half with Lanczos. To rerun it: `upscale` each small photo with and without `--match-source`, then take PSNR and SSIM on luma against the full-size photo.
 
 On a clean source the flag makes SeedVR2 more faithful, not more faithful than Lanczos, so use a model there for texture, not for accuracy.
 
-- Both scores rose on 15 of 15 Kodak pairs, and on all 18 Axis-V1 pairs (SeedVR2 7B, Real-ESRGAN and Steppe outputs). Matching only the mean and contrast of each channel gave under 0.7 dB on the five pairs tried, so the gain is not just colour.
-- Use it on a clean, sharp source: a render, a scan, a photo that was only shrunk. A source with noise (sigma 8) got its noise back: SSIM fell on 5 of 6. On a blurred source it undid the sharpening: PSNR fell on 2 of 6 and the added edges fitted the photo worse on 6 of 6. That is why it is off by default.
+- Both scores rose on every pair of both sets. Matching only the mean and contrast of each channel gave a small part of the gain, so it is not just colour.
+- Use it on a clean, sharp source: a render, a scan, a photo that was only shrunk. A source with noise (sigma 8) got its noise back and mostly scored lower. On a blurred source it undid the sharpening, and the added edges fitted the photo worse. That is why it is off by default.
 - Look at 1:1 afterwards. Where the model moved an edge, a faint second edge can show. Lettering the model rewrote stays rewritten: paste the Lanczos enlargement over it.
-- On clean sources Real-ESRGAN stays closer to the photo than SeedVR2 7B (all five Kodak photos and the four Axis-V1 photos at 2x). SeedVR2 is for damaged ones.
+- On clean sources Real-ESRGAN stays closer to the photo than SeedVR2 7B. SeedVR2 is for damaged ones.
 
-Steppe 2.0 (TensorForger, 2026-12-21), read and scored from the author's published pictures, not run: at 2x it stayed closer to the photo than SeedVR2 7B on 4 of 4 (PSNR 31.7 against 29.4, 29.1 against 25.3, 25.1 against 23.7, 22.3 against 21.2), at 4x a little behind on 2 of 2. The author picked the pictures and tuned the settings for each. Small lettering that is readable in the plain enlargement came out as invented signs. Its ComfyUI loaders download missing weights by themselves.
+Steppe 2.0 (TensorForger, 2026-12-21), read and judged from the author's published pictures, not run: at 2x it stayed closer to the photo than SeedVR2 7B, at 4x a little behind. The author picked the pictures and tuned the settings for each. Small lettering that is readable in the plain enlargement came out as invented signs. Its ComfyUI loaders download missing weights by themselves.
 
 ## Face and old-photo restore
 | Model | Licence | Default? | Source |

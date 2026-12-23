@@ -202,7 +202,7 @@ def back_psnr(big, small):
 
 def match_source(big, small):
     """One round of back-projection (Irani and Peleg 1991): shrink the enlargement, enlarge what is missing against
-    the source, add it. Encoded values, not linear light: closer to the true photo on 8 of 8 pairs (R-20261223-3)."""
+    the source, add it. Encoded values, not linear light: closer to the true photo (R-20261223-3)."""
     d = small - _resample(big, small.shape[1], small.shape[0], Image.LANCZOS)
     return np.clip(big + _resample(d, big.shape[1], big.shape[0], Image.BICUBIC), 0, 1)
 
