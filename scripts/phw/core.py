@@ -42,7 +42,7 @@ try:
 except Exception:  # pragma: no cover - Pillow built without LittleCMS
     ImageCms = None
 
-VERSION = "0.33.3"
+VERSION = "0.34.0"
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Hooks filled by the other modules of the package (masks, compose, layered).
@@ -1364,8 +1364,16 @@ def cmd_run(a):
 
 
 # ---------------------------------------------------------------- CLI
+class _Parser(argparse.ArgumentParser):
+    """Python before 3.14 refuses an option value such as -0.75,0.1: anything after a minus had to be a plain number."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._negative_number_matcher = re.compile(r"-\.?\d")
+
+
 def build_parser():
-    ap = argparse.ArgumentParser(prog="phw.py", description="photowright: image edits as replayable steps")
+    ap = _Parser(prog="phw.py", description="photowright: image edits as replayable steps")
     ap.add_argument("--json", action="store_true", help="print JSON")
     ap.add_argument("--rung-max", type=int, help="hide tools above this rung (same as PHW_RUNG_MAX)")
     ap.add_argument("--version", action="version", version=VERSION)

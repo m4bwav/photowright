@@ -1,11 +1,32 @@
 # Changelog: photowright
-<!-- harvestwright: al-upscaling https://insiderllm.com/guides/ai-upscaling-locally-real-esrgan-supir-comfyui/ tier - 2026-12-03 -->
 
 Every change to [skills/photowright/SKILL.md](skills/photowright/SKILL.md) and its companions, newest first, each with the reason. Reasons cite lessons in [LEARNINGS.md](LEARNINGS.md) (`L-`) and test runs in [TESTS.md](TESTS.md) (`T-`).
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
 ## Unreleased
+
+## Released
+
+Every entry below is in a tagged release; the version is in each heading.
+
+### C-20261222-3 · 2026-12-22 · 0.34.0: an option value may start with a minus on every Python
+- because: Python before 3.14 refused `--light -200,20,60` and `--shift -3,2` with "expected one argument": argparse took anything after a minus for an option unless it was a plain number. On 3.14 the same command ran.
+- files: scripts/phw/core.py (`_Parser`), tests/test_phw12.py
+
+The parser accepts what 3.14 accepts, so `--shift=-3,2` and `--shift -3,2` mean the same.
+
+### C-20261222-2 · 2026-12-22 · 0.34.0: `decompose --keep-source`: the source's own pixels in the background layer
+- because: R-20261222-2. A layer model repaints the whole background, so texture far from any subject changed too.
+- files: scripts/phw/layered.py (`keep_source`), tests/test_phw22.py, skills/photowright/SKILL.md, RESEARCH.md, version fields
+
+`decompose IMG --keep-source [GROW]` keeps the model's background only under the lifted subjects, grown by GROW pixels, and under a cast shadow the model removed; everywhere else the source's pixels stay. It takes the model's overall colour shift off first, fades the seam, and names what it could not put right. Off by default.
+
+### C-20261221-4 · 2026-12-21 · 0.33.1: `drift` lines each round up and reports its move; a moved round is not composited back
+- because: a moved round read as colour drift and was sent to the composite-back step, which doubles edges. After ausboss's Qwen Image 2.1 LoRA cards, which count repainting only after lining up. Entry written on 2026-12-22.
+- files: scripts/phw/batchops.py, skills/photowright/SKILL.md (step 4)
+
+New per round: `moved_px`, `scale`, `turn_deg`, `aligned_dE76_median` and `repaint_share`; `--move-px` (2) and `--no-geometry`; a MOVED flag with advice.
 
 ### C-20261221-3 · 2026-12-21 · 0.33.3: VTracer 1.0.0 from pip measured; a crash of 0.6 names the upgrade
 - because: R-20261221-2's two open questions
@@ -29,7 +50,7 @@ VTracer 1.0.0 has no `convert_image_to_svg_py`, so the subprocess now uses `Conf
 Videos are read as 4 frames through ffmpeg; codec blur lowers their scores, so every video under the threshold is listed for a look by eye.
 
 ### C-20261217-3 · 2026-12-17 · 0.32.0: `photo` tells real photographs from art and can move them aside
-because: Mark wanted the photographs in a 32k-file wallpaper folder sorted into their own folder.
+because: a folder of 32k wallpapers needed its photographs in a folder of their own.
 files: scripts/phw/photo.py, scripts/phw/photo_clip.py, scripts/phw/__init__.py, tests/test_phw29.py, skills/photowright/SKILL.md, kb/tools.json, .claude-plugin/plugin.json, scripts/phw/core.py.
 Own signals first, measured on a random 600-file sample of the folder: camera EXIF survived in 1 of 600 files (it stays a strong yes when present), and the noise residual (median 16 px patch std after a 3x3 mean: 3.5 for CLIP-art files vs 5.2 for CLIP-photo files, 10-90% ranges overlapping) and colour count did not separate, so they are reported, not scored. Rung 3 does the work: CLIP ViT-L/14 zero-shot, 14 photo prompts against 22 art prompts, softmax at temperature 25 (labelled check set of 73 photos and 86 artworks drawn from the sheets: AUC 0.990 vs 0.976 for 6+13 prompts at temperature 100). Threshold 0.38: 0.35 missed 1 of 73 photos and let in 3 of 86 artworks, 0.40 missed 8 and let in 2; the 0.28-0.42 band holds about 9% of files and is mixed (space renders, dark fantasy art, staged product shots), so 0.38 errs toward keeping the photos folder clean. Without rung 3, files with no camera EXIF score 0 and never move. The helper drops its own folder from sys.path because transformers imports a package named `kernels`, which scripts/phw/kernels.py shadowed.
 
@@ -39,13 +60,21 @@ files: scripts/phw/pixelart.py, .claude-plugin/plugin.json, scripts/phw/core.py.
 1x art now needs a long edge of 512 px or less, edge hardness 0.85+ and 64 or fewer colours for full score; scores and hit flags are plain floats and bools. The 20 were moved back. Known gap: large black-and-white ink drawings saved at 2x still pass (they really are a clean 2x grid with few colours); a later pass could look for the staircase line steps that pixel art has and inked lines lack.
 
 ### C-20261217-1 · 2026-12-17 · 0.31.0: `pixelart` finds pixel art in a folder and can move it aside
-because: Mark wanted the pixel art in a 32k-file wallpaper folder sorted out so pixelwright can study its techniques.
+because: a folder of 32k wallpapers needed its pixel art sorted out, so that its techniques can be studied.
 files: scripts/phw/pixelart.py, scripts/phw/__init__.py, tests/test_phw28.py, skills/photowright/SKILL.md, .claude-plugin/plugin.json.
 Signals: edge energy piling up on an integer k-grid (k 2-16), or a Fourier peak in the edge profile for fractional scales (2.5x); block purity (near-equal neighbour share against the 1 - 1/k floor nearest-neighbour scaling guarantees) rejects screentone; edge hardness rejects JPEG 8x8 tiles and smooth upscales; colour count at art resolution; 1x art only below 1024 px. Animated GIF/WebP: up to 4 frames, best kept. Calibrated on 600 real wallpapers: hits 0.82-1.0, best false positive 0.66, default threshold 0.75. Moves keep subfolders, write pixelart-moves.json, `--undo` restores. Block size: the largest k within 90% of the best grid score (divisors of the true size catch every edge too). pixelwright 1.33.0 carries the same detector as `pxw.py find` with native-pixel study copies.
 
-## Released
+### C-20261215-2 · 2026-12-15 · 0.31.0: `diff --ink`, a revision compare for drawings, scans and documents
+- because: `diff` showed how much changed but not whether ink was added or removed, and a sheet scanned twice read as changed everywhere (39.9 times the true change on a held-out scan). Entry written on 2026-12-22.
+- files: scripts/phw/batchops.py, skills/photowright/SKILL.md
 
-Every entry below is in a tagged release; the version is in each heading.
+Red is removed, blue is added, grey is kept, with pixel counts and boxes. `--align N` finds a whole-pixel shift, `--tolerance` and `--min-region` drop scan noise. After pdf2takeoff's revision overlay (https://github.com/ajflow/pdf2takeoff, Apache-2.0), written fresh.
+
+### C-20261215-1 · 2026-12-15 · 0.31.0: what a stronger `denoise` default costs at light noise
+- because: Noise2Self (arXiv 1901.11365) calibrates a denoiser on the noisy picture itself; measured on Kodak photos, the median default lost 6 dB on a photo with sigma 5, and self-calibration was mixed: better at sigma 5 and 30, worse at 15. Entry written on 2026-12-22.
+- files: references/upscale-restore.md
+
+`denoise` is unchanged.
 
 ### C-20261204-1 · 2026-12-04 · 0.30.0: `resize` decodes JPEGs with shrink-on-load (Pillow draft); `--no-draft` opts out
 because: a harvest of pyvips (github.com/libvips/pyvips, MIT; API called in a scratch venv, nothing copied) measured Pillow's draft at 1185 MB -> 48 MB and 1.16 s -> 0.71 s on a 300 MP JPEG downscale, matching pyvips' own thumbnail.
