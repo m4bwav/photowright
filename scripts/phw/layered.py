@@ -765,25 +765,31 @@ def fold_films(layers, base):
     """Move a translucent film that covers the whole frame out of the foreground layers into the background layer.
 
     On a plain ground the layer model may paint the background too light and lay a translucent grey film over
-    everything to make up for it, or leave a faint uneven haze. The source holds the sum, so a film
-    is background, not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 4 and more) but the
-    layer is not opaque. Alpha up to the film's upper edge goes; what stands above it stays in the layer. The
-    flattened picture does not change: the background and the layers under a film take its colour.
-    Returns (layers, number of films)."""
+    everything to make up for it, or leave a faint uneven haze. The source holds the sum, so a film is background,
+    not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 4 and more), the layer is not opaque,
+    and a fifth of the frame lies near that lowest alpha (under a subject that fills the frame only its soft edge
+    does). Alpha up to the film's upper edge goes; what stands above it stays in the layer. The background and the
+    layers under a film take its colour, so the flattened picture stays as it was, to a step of 255.
+    Returns (layers, number of films), the very same list when there is none."""
     out, films = list(layers), 0
     for i in range(base + 1, len(layers)):
         a, c = out[i][..., 3:], out[i][..., :3]
         low = float(np.percentile(a, 5))
         if not TRACE / 4 <= low <= 0.9:
             continue
-        films += 1
         level = float(np.percentile(a[a <= low + TRACE], 95))   # the film is uneven: take its upper edge
         thin = a[..., 0] <= level + TRACE
+        if thin.mean() < 0.2:   # the soft edge of a subject that fills the frame, not a film
+            continue
+        films += 1
         film = np.where(thin[..., None], c, np.median(c[thin], axis=0))   # under a subject not the subject's colour
         f = np.minimum(a, level)
         rest = (a - f) / (1 - level)
-        own = (c * a - (1 - rest) * film * f) / np.maximum(rest, 1e-6)
-        out[i] = np.concatenate([np.where(rest > 0, np.clip(own, 0, 1), c), rest], axis=2).astype(np.float32)
+        under = (1 - rest) * f   # how much of the film shows through the rest
+        own = np.where(rest > 0, np.clip((c * a - film * under) / np.maximum(rest, 1e-6), 0, 1), c)
+        miss = c * a - own * rest - film * under   # what the rest cannot show, the film does; one step is only rounding
+        film = np.clip(film + (miss - np.clip(miss, -1 / 255, 1 / 255)) / np.maximum(under, 1e-6), 0, 1)
+        out[i] = np.concatenate([own, rest], axis=2).astype(np.float32)
         for j in range(base, i):
             rgb, alpha = out[j][..., :3], out[j][..., 3:]
             if j == base:   # opaque to a trace: the film fills what is missing
@@ -824,13 +830,15 @@ def keep_source(rgb, layers, grow, follow=0.06):
     base = max((i for i, c in enumerate(cover) if c >= 0.99), default=None)
     if base is None:
         return layers, {"skipped": "no opaque background layer"}
-    layers, films = fold_films(layers, base)
+    given = layers
+    layers, films = fold_films(given, base)
     fore = np.zeros(rgb.shape[:2], np.float32)
     for l in layers[base + 1:]:
         fore = np.maximum(fore, l[..., 3])
     core_mask = fore >= TRACE
     if not core_mask.any():
-        return layers, {"skipped": "no foreground above the background layer"}
+        return given, {"skipped": "nothing but a translucent film over the whole frame (fog, a tint, one even subject) "
+                                  "above the background layer" if films else "no foreground above the background layer"}
     grow = min(max(1, int(round(grow))), side)
     near = grown(core_mask, grow)
     diff = layers[base][..., :3] - rgb

@@ -218,6 +218,47 @@ class KeepSource(unittest.TestCase):
             self.assertEqual(n, 0)
             self.assertIs(out[1], fg)
 
+    def test_only_a_film_above_the_background_leaves_the_layers_whole(self):
+        fog = np.dstack([np.full((120, 160, 3), 0.9, np.float32), np.full((120, 160), 0.4, np.float32)])
+        wide = np.zeros((120, 160, 4), np.float32)
+        wide[:, 3:158] = [0.7, 0.3, 0.2, 0.8]                # one even translucent subject over 97 % of the frame
+        for only in (fog, wide):
+            layers = [self.bg, only]
+            out, info = layered.keep_source(self.src, layers, 4)
+            self.assertIs(out, layers)
+            self.assertIn("film", info["skipped"])
+            self.assertIn("--keep-source did nothing", self.notes(self.src, self.bg, only))
+
+    def test_frame_filling_subject_with_a_soft_edge_is_no_film(self):
+        yy, xx = np.mgrid[:240, :320]
+        rim = np.minimum.reduce([yy, xx, 239 - yy, 319 - xx])
+        bg = np.dstack([np.full((240, 320, 3), 0.5, np.float32), np.ones((240, 320), np.float32)])
+        for margin, soft in ((2, 3), (1, 1), (3, 6), (1, 8), (4, 10)):
+            fg = np.zeros((240, 320, 4), np.float32)
+            fg[..., 3] = np.clip((rim - margin) / soft + 0.5, 0, 1)
+            fg[fg[..., 3] > 0, :3] = [0.7, 0.3, 0.2]
+            layers = [bg, fg]
+            out, n = layered.fold_films(layers, 0)
+            self.assertEqual(n, 0, (margin, soft))
+            self.assertIs(out, layers)
+
+    def test_film_and_soft_subject_in_one_layer_keep_the_picture(self):
+        yy, xx = np.mgrid[:120, :160]
+        d = np.hypot(yy - 60, xx - 75)
+        flat = lambda ls: layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(ls)]))
+        grey = np.full((120, 160, 3), 0.4)
+        slope = np.dstack([0.2 + 0.6 * xx / 160, np.full((120, 160), 0.3), 0.7 - 0.5 * xx / 160])
+        for film, fa, colour, sa in ((grey, 0.35, (0.95, 0.97, 1.0), 0.5 * np.clip((30 - d) / 4 + 0.5, 0, 1)),   # glass
+                                     (slope, 0.3, (0.1, 0.5, 0.75), np.clip((20 - d) / 24 + 0.5, 0, 1)),        # very soft
+                                     (grey, 0.35, (0.0, 0.0, 0.0), np.clip((20 - d) / 3 + 0.5, 0, 1))):         # black
+            a = sa + fa * (1 - sa)
+            both = np.dstack([(np.array(colour) * sa[..., None] + film * (fa * (1 - sa))[..., None]) / a[..., None], a])
+            layers = [self.bg, np.float32(np.round(both * 255) / 255)]
+            out, n = layered.fold_films(layers, 0)
+            self.assertEqual(n, 1)
+            self.assertLess(float(np.abs(flat(out) - flat(layers)).max()), 1.1 / 255)
+            self.assertGreater(float(out[1][60, 75, 3]), 0.45)   # the subject stays in its layer
+
     def test_film_is_named(self):
         src, _, layers, _, _ = self.film()
         info = {"model": "m", "seed": 0, "steps": 1, "work_size": [160, 120], "server": "x", "seconds": 0, "queued_ahead": 0}
