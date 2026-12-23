@@ -761,6 +761,40 @@ BESIDE = 0.1         # a blurred difference past this near a subject is a change
 TRACE = 16 / 255.0   # alpha under this is a leftover of the model, not a picture (Google's guide, see keep_source)
 
 
+def fold_films(layers, base):
+    """Move a translucent film that covers the whole frame out of the foreground layers into the background layer.
+
+    On a plain ground the layer model may paint the background too light and lay a grey film of alpha 0.4 over
+    everything to make up for it, or leave a haze of alpha 0.07 round a shadow. The source holds the sum, so a film
+    is background, not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 2 and more) but the
+    layer is not opaque. Alpha up to the film's upper edge goes; what stands above it stays in the layer. The
+    flattened picture does not change: the background and the layers under a film take its colour.
+    Returns (layers, number of films)."""
+    out, films = list(layers), 0
+    for i in range(base + 1, len(layers)):
+        a, c = out[i][..., 3:], out[i][..., :3]
+        low = float(np.percentile(a, 5))
+        if not TRACE / 2 <= low <= 0.9:
+            continue
+        films += 1
+        level = float(np.percentile(a[a <= low + TRACE], 95))   # the film is uneven: take its upper edge
+        thin = a[..., 0] <= level + TRACE
+        film = np.where(thin[..., None], c, np.median(c[thin], axis=0))   # under a subject not the subject's colour
+        f = np.minimum(a, level)
+        rest = (a - f) / (1 - level)
+        own = (c * a - (1 - rest) * film * f) / np.maximum(rest, 1e-6)
+        out[i] = np.concatenate([np.where(rest > 0, np.clip(own, 0, 1), c), rest], axis=2).astype(np.float32)
+        for j in range(base, i):
+            rgb, alpha = out[j][..., :3], out[j][..., 3:]
+            if j == base:   # opaque to a trace: the film fills what is missing
+                seen = f + (1 - f) * alpha
+                rgb, alpha = (film * f + (1 - f) * alpha * rgb) / np.maximum(seen, 1e-6), seen
+            else:
+                rgb = film * f + (1 - f) * rgb
+            out[j] = np.concatenate([rgb, alpha], axis=2).astype(np.float32)
+    return (out if films else layers), films
+
+
 def keep_source(rgb, layers, grow, follow=0.06):
     """Put the source's own pixels back into the background of a model split.
 
@@ -775,7 +809,8 @@ def keep_source(rgb, layers, grow, follow=0.06):
     What cannot be put right is measured: `seam`, the 95th percentile of the blurred difference in the grow px
     round the hole, and `changed_beside`, the pixels near the subject that the model changed and the source keeps
     (a shadow that starts further off or is tinted, half of an object the model erased).
-    Stray alpha under 16/255 in the foreground layers, away from their content, is cleared.
+    Stray alpha under 16/255 in the foreground layers, away from their content, is cleared, and a translucent
+    film over the whole frame goes into the background first (fold_films), or all of the picture counts as subject.
     Returns (layers, info); info["skipped"] says why nothing was done.
     harvestwright: google-ai-studio-image-generation https://aistudio.google.com/docs/image-generation tier - 2026-12-22
     """
@@ -789,6 +824,7 @@ def keep_source(rgb, layers, grow, follow=0.06):
     base = max((i for i, c in enumerate(cover) if c >= 0.99), default=None)
     if base is None:
         return layers, {"skipped": "no opaque background layer"}
+    layers, films = fold_films(layers, base)
     fore = np.zeros(rgb.shape[:2], np.float32)
     for l in layers[base + 1:]:
         fore = np.maximum(fore, l[..., 3])
@@ -840,7 +876,7 @@ def keep_source(rgb, layers, grow, follow=0.06):
     return out, {"grow": grow, "background_layer": base + 1, "source_kept": round(float((w == 0).mean()), 4),
                  "followed": round(float(followed.mean()), 4), "follow_refused": bool(refused), "seam": round(seam * 255, 1),
                  "changed_beside": beside, "subject_px": int(core_mask.sum()), "shift_refused": bool(np.abs(found - shift).max() > 4 / 255),
-                 "colour_shift": [round(float(v) * 255, 1) for v in shift], "stray_alpha_cleared": strays}
+                 "colour_shift": [round(float(v) * 255, 1) for v in shift], "stray_alpha_cleared": strays, "films_folded": films}
 
 
 def decompose(rgb, p, used, notes):
@@ -868,6 +904,9 @@ def decompose(rgb, p, used, notes):
                     if kept["followed"] > 0:
                         notes.append("the model lightened an area beside a subject (a cast shadow?) that is in no "
                                      "layer: the flattened image lacks it; look before use")
+                    if kept["films_folded"]:
+                        notes.append(f"{kept['films_folded']} of the model's layers held a translucent film over the whole "
+                                     "frame (haze, a tint): it is in the source already, so it went into the background layer")
                     if kept["seam"] > 12:
                         notes.append(f"the model's patch does not meet the source round a subject (seam {kept['seam']} "
                                      "of 255): its edge will show; try another --seed, or fill the hole from the source")
