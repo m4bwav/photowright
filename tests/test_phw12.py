@@ -48,6 +48,13 @@ def arr(p):
     return np.asarray(Image.open(p)).astype(np.int32)
 
 
+class OptionValues(unittest.TestCase):
+    def test_a_value_may_start_with_a_minus(self):
+        """`fx --light -200,20,60`: Python before 3.14 asked for an equals sign."""
+        a = core.build_parser().parse_args(["fx", "a.png", "-o", "b.png", "--light", "-200,20,60"])
+        self.assertEqual(a.light, "-200,20,60")
+
+
 class Batch12(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp(prefix="phw12-"))
