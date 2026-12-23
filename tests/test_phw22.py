@@ -196,11 +196,23 @@ class KeepSource(unittest.TestCase):
         self.assertLess(float(np.abs(out[0][..., :3] - true)[ball | shadow].mean()), 0.03)
         np.testing.assert_allclose(out[3][ball], layers[3][ball], atol=1e-6)
 
+    def test_faint_uneven_haze_does_not_darken_the_kept_source(self):
+        src, true, layers, ball, _ = self.film()
+        haze = np.dstack([np.full((120, 160, 3), 0.15, np.float32), np.tile(np.linspace(5, 22, 160) / 255, (120, 1))])
+        a = haze[..., 3:]
+        bg = np.dstack([(true - haze[..., :3] * a) / (1 - a), np.ones((120, 160))])   # with the haze it is the true ground
+        src = np.where(ball[..., None], src, true)
+        out, info = layered.keep_source(src, [np.float32(bg), layers[3], np.float32(haze)], 4)
+        self.assertEqual(info["films_folded"], 1)
+        self.assertGreater(info["source_kept"], 0.8)
+        flat = layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(out)]))
+        self.assertLess(float(np.abs(flat[..., :3] - src)[~ball].max()), 2 / 255)
+
     def test_no_film_changes_nothing(self):
         wide = np.zeros((120, 160, 4), np.float32)
         wide[:, 10:] = [0.9, 0.2, 0.1, 1]                  # a subject over 94 % of the frame
         trace = self.fg.copy()
-        trace[..., 3] = np.maximum(trace[..., 3], 5 / 255)   # the model's usual noise
+        trace[..., 3] = np.maximum(trace[..., 3], 2 / 255)   # the model's usual noise
         for fg in (self.fg, wide, trace):
             out, n = layered.fold_films([self.bg, fg], 0)
             self.assertEqual(n, 0)

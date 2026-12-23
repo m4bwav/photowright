@@ -765,8 +765,8 @@ def fold_films(layers, base):
     """Move a translucent film that covers the whole frame out of the foreground layers into the background layer.
 
     On a plain ground the layer model may paint the background too light and lay a grey film of alpha 0.4 over
-    everything to make up for it, or leave a haze of alpha 0.07 round a shadow. The source holds the sum, so a film
-    is background, not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 2 and more) but the
+    everything to make up for it, or leave an uneven haze of alpha 0.02 to 0.09. The source holds the sum, so a film
+    is background, not subject. A layer has one when 95 % of the frame has some alpha (TRACE / 4 and more) but the
     layer is not opaque. Alpha up to the film's upper edge goes; what stands above it stays in the layer. The
     flattened picture does not change: the background and the layers under a film take its colour.
     Returns (layers, number of films)."""
@@ -774,7 +774,7 @@ def fold_films(layers, base):
     for i in range(base + 1, len(layers)):
         a, c = out[i][..., 3:], out[i][..., :3]
         low = float(np.percentile(a, 5))
-        if not TRACE / 2 <= low <= 0.9:
+        if not TRACE / 4 <= low <= 0.9:
             continue
         films += 1
         level = float(np.percentile(a[a <= low + TRACE], 95))   # the film is uneven: take its upper edge
