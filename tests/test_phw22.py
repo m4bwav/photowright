@@ -163,6 +163,129 @@ class KeepSource(unittest.TestCase):
             src = np.where(fg[..., 3:] > 0, fg[..., :3], now)
             self.assertEqual("near a subject that the source keeps" in self.notes(src, bg, fg), named, size)
 
+    def film(self):
+        """A made-up split of a ball on a plain ground, of the kind the model makes: too light a background, a haze with
+        the shadow in it, a grey film over everything, the ball. They flatten to about the source."""
+        yy, xx = np.mgrid[:120, :160]
+        rng = np.random.default_rng(4)
+        true = np.full((120, 160, 3), 0.7, np.float32)
+        shadow = np.float32(0.35 * (((yy - 80) / 8.0) ** 2 + ((xx - 84) / 26.0) ** 2 < 1))
+        ball = np.hypot(yy - 60, xx - 75) < 20
+        src = true * (1 - shadow[..., None])
+        src[ball] = [0.8, 0.2, 0.1]
+        full = lambda v, a: np.dstack([np.full((120, 160, 3), v, np.float32), np.float32(a)])
+        bg = full(0.92, np.ones((120, 160)))
+        haze = full(0.05, 0.07 + 0.93 * shadow + rng.uniform(-0.02, 0.02, (120, 160)))
+        grey = full(0.45, 0.4 + rng.uniform(-0.03, 0.03, (120, 160)))
+        fg = np.zeros((120, 160, 4), np.float32)
+        fg[ball] = [0.8, 0.2, 0.1, 1]
+        return src, true, [bg, haze, grey, fg], ball, shadow > 0
+
+    def test_film_over_the_frame_is_background(self):
+        src, true, layers, ball, shadow = self.film()
+        flat = lambda ls: layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(ls)]))
+        folded, n = layered.fold_films(layers, 0)
+        self.assertEqual(n, 2)
+        self.assertLess(float(np.abs(flat(folded) - flat(layers)).max()), 1.5 / 255)   # only moved, nothing lost
+        out, info = layered.keep_source(src, layers, 4)
+        self.assertEqual(info["films_folded"], 2)
+        self.assertGreater(info["source_kept"], 0.75)
+        far = np.hypot(*(np.mgrid[:120, :160] - np.array([70, 80])[:, None, None])) > 50
+        np.testing.assert_array_equal(out[0][far][:, :3], src[far])
+        self.assertGreater(float(out[1][shadow & ~ball][:, 3].min()), 0.2)             # the shadow keeps its layer
+        self.assertLess(float(np.abs(out[0][..., :3] - true)[ball | shadow].mean()), 0.03)
+        np.testing.assert_allclose(out[3][ball], layers[3][ball], atol=1e-6)
+
+    def test_faint_uneven_haze_does_not_darken_the_kept_source(self):
+        src, true, layers, ball, _ = self.film()
+        haze = np.dstack([np.full((120, 160, 3), 0.15, np.float32), np.tile(np.linspace(5, 22, 160) / 255, (120, 1))])
+        a = haze[..., 3:]
+        bg = np.dstack([(true - haze[..., :3] * a) / (1 - a), np.ones((120, 160))])   # with the haze it is the true ground
+        src = np.where(ball[..., None], src, true)
+        out, info = layered.keep_source(src, [np.float32(bg), layers[3], np.float32(haze)], 4)
+        self.assertEqual(info["films_folded"], 1)
+        self.assertGreater(info["source_kept"], 0.8)
+        flat = layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(out)]))
+        self.assertLess(float(np.abs(flat[..., :3] - src)[~ball].max()), 2 / 255)
+
+    def test_no_film_changes_nothing(self):
+        wide = np.zeros((120, 160, 4), np.float32)
+        wide[:, 10:] = [0.9, 0.2, 0.1, 1]                  # a subject over 94 % of the frame
+        trace = self.fg.copy()
+        trace[..., 3] = np.maximum(trace[..., 3], 2 / 255)   # the model's usual noise
+        for fg in (self.fg, wide, trace):
+            out, n = layered.fold_films([self.bg, fg], 0)
+            self.assertEqual(n, 0)
+            self.assertIs(out[1], fg)
+
+    def test_only_a_film_above_the_background_leaves_the_layers_whole(self):
+        fog = np.dstack([np.full((120, 160, 3), 0.9, np.float32), np.full((120, 160), 0.4, np.float32)])
+        wide = np.zeros((120, 160, 4), np.float32)
+        wide[:, 3:158] = [0.7, 0.3, 0.2, 0.8]                # one even translucent subject over 97 % of the frame
+        for only in (fog, wide):
+            layers = [self.bg, only]
+            out, info = layered.keep_source(self.src, layers, 4)
+            self.assertIs(out, layers)
+            self.assertIn("film", info["skipped"])
+            self.assertIn("--keep-source did nothing", self.notes(self.src, self.bg, only))
+
+    def test_frame_filling_subject_with_a_soft_edge_is_no_film(self):
+        yy, xx = np.mgrid[:240, :320]
+        rim = np.minimum.reduce([yy, xx, 239 - yy, 319 - xx])
+        bg = np.dstack([np.full((240, 320, 3), 0.5, np.float32), np.ones((240, 320), np.float32)])
+        for margin, soft in ((2, 3), (1, 1), (3, 6), (1, 8), (4, 10)):
+            fg = np.zeros((240, 320, 4), np.float32)
+            fg[..., 3] = np.clip((rim - margin) / soft + 0.5, 0, 1)
+            fg[fg[..., 3] > 0, :3] = [0.7, 0.3, 0.2]
+            layers = [bg, fg]
+            out, n = layered.fold_films(layers, 0)
+            self.assertEqual(n, 0, (margin, soft))
+            self.assertIs(out, layers)
+        yy, xx = np.mgrid[:64, :64] - 31.5   # a card with round corners: its 5th percentile of alpha is 0.895, near opaque
+        edge = 17.5 - np.hypot(np.maximum(abs(xx) - 16.5, 0), np.maximum(abs(yy) - 16.5, 0))
+        card = np.dstack([np.full((64, 64, 3), 0.7), np.clip(edge / 5 + 0.5, 0, 1)]).astype(np.float32)
+        self.assertEqual(layered.fold_films([np.ones((64, 64, 4), np.float32), card], 0)[1], 0)
+
+    def test_film_and_soft_subject_in_one_layer_keep_the_picture(self):
+        yy, xx = np.mgrid[:120, :160]
+        d = np.hypot(yy - 60, xx - 75)
+        flat = lambda ls: layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(ls)]))
+        grey = np.full((120, 160, 3), 0.4)
+        slope = np.dstack([0.2 + 0.6 * xx / 160, np.full((120, 160), 0.3), 0.7 - 0.5 * xx / 160])
+        for film, fa, colour, sa in ((grey, 0.35, (0.95, 0.97, 1.0), 0.5 * np.clip((30 - d) / 4 + 0.5, 0, 1)),   # glass
+                                     (slope, 0.3, (0.1, 0.5, 0.75), np.clip((20 - d) / 24 + 0.5, 0, 1)),        # very soft
+                                     (grey, 0.35, (0.0, 0.0, 0.0), np.clip((20 - d) / 3 + 0.5, 0, 1))):         # black
+            a = sa + fa * (1 - sa)
+            both = np.dstack([(np.array(colour) * sa[..., None] + film * (fa * (1 - sa))[..., None]) / a[..., None], a])
+            layers = [self.bg, np.float32(np.round(both * 255) / 255)]
+            out, n = layered.fold_films(layers, 0)
+            self.assertEqual(n, 1)
+            self.assertLess(float(np.abs(flat(out) - flat(layers)).max()), 1.1 / 255)
+            self.assertGreater(float(out[1][60, 75, 3]), 0.45)   # the subject stays in its layer
+
+    def test_dense_film_taken_for_the_background_layer(self):
+        """A film over alpha 0.5 covers the frame like a background: what shows through it belongs to it."""
+        full = lambda v, a: np.dstack([np.full((120, 160, 3), v, np.float32), np.full((120, 160), a, np.float32)])
+        flat = lambda ls: layered.composite_doc(layered.Doc(160, 120, [layered.Layer(str(i), l) for i, l in enumerate(ls)]))
+        ball = self.fg.copy()
+        for films in ([full(0.4, 0.7)], [full(0.4, 0.7), full(0.5, 0.3)], [full(0.2, 0.93), full(0.5, 0.05)]):
+            under = [full(0.9, 1)] + films
+            src = flat(under + [ball])[..., :3]
+            out, info = layered.keep_source(src, under + [ball], 4)
+            self.assertEqual((info["films_folded"], info["background_layer"]), (len(films), 2))
+            self.assertLess(float(np.abs(flat(out)[..., :3] - src).max()), 1.5 / 255)
+            self.assertLess(float(np.abs(out[1][..., :3] - flat(under)[..., :3]).max()), 1.5 / 255)
+
+    def test_film_is_named(self):
+        src, _, layers, _, _ = self.film()
+        info = {"model": "m", "seed": 0, "steps": 1, "work_size": [160, 120], "server": "x", "seconds": 0, "queued_ahead": 0}
+        p = {"method": "qwen-layered", "layers": 4, "seed": 0, "keep_source": 0}
+        notes = []
+        with mock.patch.object(comfy, "qwen_layered", side_effect=lambda *a: (layers, info)):
+            layered.decompose(src, p, phw.core.Used(), notes)
+        self.assertTrue(any("2 of the model's layers held a translucent film" in n for n in notes), notes)
+        self.assertFalse(any("kept only" in n for n in notes), notes)
+
     def test_grow_that_keeps_nothing_is_named(self):
         self.assertIn("kept only 0.0% of the source", self.notes(self.src, self.bg, self.fg, 300))
         self.assertNotIn("kept only", self.notes(self.src, self.bg, self.fg))
