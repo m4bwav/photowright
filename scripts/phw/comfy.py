@@ -20,14 +20,16 @@ references/comfyui-nodes.md):
   select --text "..."       kijai Florence2ModelLoader (Florence-2-large, MIT) caption_to_phrase_grounding boxes
                             into kijai Sam2Segmentation (sam2.1_hiera_base_plus, Apache-2.0)
 Flow: upload the image (/upload/image), POST /prompt with an API-format graph, poll /history,
-fetch the PreviewImage output (/view). A busy queue is waited on, not failed. Any failure
-raises Unavailable(reason) and the caller falls back to its rung 1/2 method.
+fetch the PreviewImage output (/view). A busy queue and a slow answer are waited on, not failed. Any
+failure raises Unavailable(reason) and the caller falls back to its rung 1/2 method.
 PHW_COMFY_URL overrides the server (default http://127.0.0.1:8199); PHW_COMFY_WAIT is the
 longest wait in seconds for queue + run (default 1800). PHW_RUNG_MAX below 3 hides this rung.
 """
+import http.client
 import io
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -56,10 +58,20 @@ DAV2_SMALL = "depth_anything_v2_vits.pth"
 QWEN_LAYERED = "qwen_image_layered_fp8mixed.safetensors"
 QWEN_LAYERED_VAE = "qwen_image_layered_vae.safetensors"
 LIGHTS = ("left", "right", "top", "bottom", "none")
+ANSWER = 30.0   # seconds one request may take once a job is queued; the job itself has PHW_COMFY_WAIT
+GRACE = 30.0    # seconds a job must stay unknown, or its server refuse connections, before phw believes it is lost
 
 
 class Unavailable(Exception):
     """Rung 3 cannot run; str(e) is the reason shown after 'fell back:'."""
+
+
+class NoAnswer(Unavailable):
+    """Timed out or cut off: the server may still have done what it was asked."""
+
+
+class Refused(Unavailable):
+    """Nothing listens at the address: nothing was sent, and a job queued there before is lost."""
 
 
 def url():
@@ -75,12 +87,13 @@ def _req(path, data=None, headers=None, timeout=30, tries=3):
                 return r.read()
         except urllib.error.HTTPError as e:
             body = e.read()[:400].decode("utf-8", "replace")
-            raise Unavailable(f"ComfyUI HTTP {e.code} on {path}: {body}")
-        except (urllib.error.URLError, OSError) as e:
+            raise (NoAnswer if e.code >= 500 else Unavailable)(f"ComfyUI HTTP {e.code} on {path}: {body}")
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             reason = getattr(e, "reason", e)
             timed_out = isinstance(e, TimeoutError) or isinstance(reason, TimeoutError)
             if not timed_out or k == tries - 1 or data is not None:
-                raise Unavailable(f"ComfyUI server unreachable at {url()} ({reason})")
+                kind = Refused if isinstance(reason, ConnectionRefusedError) else NoAnswer
+                raise kind(f"ComfyUI server unreachable at {url()} ({reason})")
             time.sleep(2.0)
 
 
@@ -125,52 +138,136 @@ def upload(data, name):
     return (r.get("subfolder") + "/" if r.get("subfolder") else "") + r["name"]
 
 
+def _ask(path, timeout, d=None):
+    """One request, tried once, JSON both ways."""
+    body = _req(path, None if d is None else json.dumps(d).encode(), {"Content-Type": "application/json"}, timeout, 1)
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise NoAnswer(f"ComfyUI answered {path} with something that is not JSON")
+
+
+def find_job(pid, client, timeout):
+    """(state, id, history entry) of phw's own job; state: done, running, pending, or None when the server does
+    not know it. A ComfyUI that ignores the id sent with a job makes its own: the client id finds it then."""
+    def ours(item):
+        return item[1] == pid or (item[3] if len(item) > 3 else {}).get("client_id") == client
+    h = _ask("/history/" + pid, timeout)
+    if pid in h:
+        return "done", pid, h[pid]
+    q = _ask("/queue", timeout)
+    for state in ("running", "pending"):
+        for item in q.get("queue_" + state, []):
+            if ours(item):
+                return state, item[1], None
+    for k, entry in _ask("/history?max_items=20", timeout).items():     # done since the first question, or another id
+        if ours(entry["prompt"]):
+            return "done", k, entry
+    return None, pid, None
+
+
+def _finished(pid, entry):
+    st = entry.get("status") or {}
+    if st.get("status_str") == "error":
+        msgs = [m for m in st.get("messages", []) if m[0] == "execution_error"]
+        raise Unavailable(f"ComfyUI run failed: {json.dumps(msgs)[:300]}")
+    return {**entry["outputs"], "job": pid}     # the id, for the note when a picture cannot be fetched
+
+
+def _let_go(pid, client, known):
+    """Time is up: take phw's own job out of the queue if it has not started, else say where it is.
+    Never POST /interrupt: older servers ignore the id in it and stop whatever runs, anybody's job.
+    Returns (history entry when it is done after all, id, words for the note)."""
+    t = min(ANSWER, 10.0)
+    try:
+        state, pid, entry = find_job(pid, client, t)
+        if state == "pending":
+            _req("/queue", json.dumps({"delete": [pid]}).encode(), {"Content-Type": "application/json"}, t)
+            state, pid, entry = find_job(pid, client, t)
+            if state is None:
+                return None, pid, f"job {pid} had not started and was removed from the queue"
+        if state in ("done", None):
+            return entry, pid, f"the server does not know job {pid}"
+        words = f"job {pid} is still {state} and was not removed"
+    except Unavailable as e:
+        words = (f"job {pid} may still be queued or running" + ("" if known else " (an older ComfyUI gives it another id)")
+                 + f", phw could not look or remove it ({e})")
+    return None, pid, (f"{words}; when it is done, GET {url()}/history/{pid} names its pictures and "
+                       "/view?filename=NAME&type=temp fetches each")
+
+
 def run_graph(graph, wait=None, max_ahead=None):
-    """Queue the graph, wait (queue + run) and return its history outputs.
-    max_ahead: refuse (Unavailable) instead of queueing when more jobs than this are ahead."""
+    """Queue the graph once, wait (queue + run) and return its history outputs, the jobs ahead and the seconds.
+    max_ahead: refuse (Unavailable) instead of queueing when more jobs than this are ahead.
+    An answer that comes late or not at all says nothing about the job (the server stalls while it loads a
+    model), so phw looks for it until `wait` is over and stops earlier only when the job is lost."""
     wait = float(wait or os.environ.get("PHW_COMFY_WAIT", 1800))
     q = get_json("/queue")
     ahead = len(q.get("queue_running", [])) + len(q.get("queue_pending", []))
     if max_ahead is not None and ahead > max_ahead:
         raise Unavailable(f"ComfyUI is busy ({ahead} jobs ahead; PHW_COMFY_MAX_AHEAD={max_ahead})")
-    r = json.loads(_req("/prompt", json.dumps({"prompt": graph, "client_id": "phw"}).encode(),
-                        {"Content-Type": "application/json"}))
-    if r.get("node_errors"):
-        raise Unavailable(f"ComfyUI rejected the graph: {json.dumps(r['node_errors'])[:300]}")
-    pid = r["prompt_id"]
-    t0 = time.time()
+    t0, known, lost = time.time(), True, None
+    pid, client = str(uuid.uuid4()), f"phw-{uuid.uuid4().hex}"
+
+    def left():
+        return max(0.1, min(ANSWER, wait - (time.time() - t0)))
+    try:
+        r = _ask("/prompt", left(), {"prompt": graph, "client_id": client, "prompt_id": pid})
+        if r.get("node_errors"):
+            raise Unavailable(f"ComfyUI rejected the graph: {json.dumps(r['node_errors'])[:300]}")
+        pid = r["prompt_id"]
+    except NoAnswer as e:       # it may have arrived: look for it, never send it twice
+        known, unsure = False, e
+        print(f"phw: no answer to the submit, looking for job {pid} for up to {wait:g} s", file=sys.stderr)
     while time.time() - t0 < wait:
-        h = get_json("/history/" + pid)
-        if pid in h:
-            st = h[pid].get("status", {})
-            if st.get("status_str") == "error":
-                msgs = [m for m in st.get("messages", []) if m[0] == "execution_error"]
-                raise Unavailable(f"ComfyUI run failed: {json.dumps(msgs)[:300]}")
-            if st.get("completed", True):
-                return h[pid]["outputs"], ahead, time.time() - t0
+        why = None
+        try:
+            state, pid, entry = find_job(pid, client, left())
+            if state == "done":
+                return _finished(pid, entry), ahead, time.time() - t0
+            if state:
+                known = True
+            else:
+                why = (f"ComfyUI no longer knows job {pid} (restarted, or somebody removed it)" if known else
+                       f"the submit did not reach ComfyUI, it does not know job {pid} ({unsure})")
+        except NoAnswer:
+            pass
+        except Refused as e:
+            why = f"the ComfyUI server went away before job {pid} was done: {e}"
+        lost = (lost or time.time()) if why else None
+        if why and time.time() - lost > GRACE:
+            raise Unavailable(why)
         time.sleep(1.0)
-    raise Unavailable(f"ComfyUI did not finish within {wait:.0f} s ({ahead} jobs were ahead)")
+    entry, pid, words = _let_go(pid, client, known)
+    if entry:
+        return _finished(pid, entry), ahead, time.time() - t0
+    raise Unavailable(f"ComfyUI did not finish within {wait:g} s ({ahead} jobs were ahead); {words}")
+
+
+def _view(outputs, i, tries=3):
+    q = "/view?" + urllib.parse.urlencode({"filename": i["filename"], "subfolder": i.get("subfolder", ""),
+                                           "type": i.get("type", "temp")})
+    for k in range(tries):
+        try:
+            return Image.open(io.BytesIO(_req(q, timeout=120, tries=1)))
+        except Unavailable as e:
+            if k == tries - 1 or not isinstance(e, NoAnswer):
+                raise Unavailable(f"{e}; job {outputs.get('job')} is done, its picture is at {url()}{q}")
+            time.sleep(2.0)
 
 
 def fetch_first(outputs, node="out"):
     imgs = outputs.get(node, {}).get("images") or []
     if not imgs:
         raise Unavailable("ComfyUI returned no image")
-    i = imgs[0]
-    q = urllib.parse.urlencode({"filename": i["filename"], "subfolder": i.get("subfolder", ""),
-                                "type": i.get("type", "temp")})
-    im = Image.open(io.BytesIO(_req("/view?" + q, timeout=120)))
-    return np.asarray(im.convert("RGB"), np.float32) / 255.0
+    return np.asarray(_view(outputs, imgs[0]).convert("RGB"), np.float32) / 255.0
 
 
 def fetch_all(outputs, node="out"):
     """Every image of one output node as float RGBA arrays (alpha 1 when the PNG has none)."""
     res = []
     for i in outputs.get(node, {}).get("images") or []:
-        q = urllib.parse.urlencode({"filename": i["filename"], "subfolder": i.get("subfolder", ""),
-                                    "type": i.get("type", "temp")})
-        im = Image.open(io.BytesIO(_req("/view?" + q, timeout=120)))
-        res.append(np.asarray(im.convert("RGBA"), np.float32) / 255.0)
+        res.append(np.asarray(_view(outputs, i).convert("RGBA"), np.float32) / 255.0)
     if not res:
         raise Unavailable("ComfyUI returned no image")
     return res

@@ -1470,11 +1470,18 @@ def human(d, indent=""):
             print(f"{indent}{k}: {v}")
 
 
+FELL = "fell back: "    # how every ComfyUI route starts the note that own code did the work instead
+
+
 def main(argv=None):
     a = build_parser().parse_args(argv)
     if a.rung_max is not None:
         os.environ["PHW_RUNG_MAX"] = str(a.rung_max)
-    return a, a.fn(a)
+    r = a.fn(a)
+    fell = [n[len(FELL):] for n in r.get("notes") or [] if str(n).startswith(FELL)]
+    if fell:        # the asked-for model did not do the work: a key a script can test
+        r["fell_back"] = fell
+    return a, r
 
 
 def cli(argv=None):
@@ -1483,5 +1490,7 @@ def cli(argv=None):
         print(json.dumps(r, indent=1, default=str))
     else:
         human(r)
+    for why in r.get("fell_back", []):
+        print(f"warning: {FELL}{why}", file=sys.stderr)
 
 OPS["convert"] = op_convert

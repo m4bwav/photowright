@@ -246,7 +246,7 @@ class Fallback(unittest.TestCase):
         """The model repaints the whole frame at another size; only mask pixels may change."""
         seen = {}
 
-        def fake_post(path, data=None, headers=None, timeout=30):
+        def fake_post(path, data=None, headers=None, timeout=30, tries=3):
             if path == "/queue":
                 return b'{"queue_running": [], "queue_pending": []}'
             if path == "/prompt":
@@ -356,7 +356,7 @@ class Fallback(unittest.TestCase):
     def test_mocked_relight_resizes_back_and_flags(self):
         seen = {}
 
-        def fake_post(path, data=None, headers=None, timeout=30):
+        def fake_post(path, data=None, headers=None, timeout=30, tries=3):
             if path == "/queue":
                 return b'{"queue_running": [], "queue_pending": []}'
             if path == "/prompt":
@@ -389,7 +389,7 @@ class Fallback(unittest.TestCase):
         self.assertGreater(float(np.corrcoef((out - out.mean()).ravel(), (src - src.mean()).ravel())[0, 1]), 0.9)
 
     def test_mocked_relight_keep_detail_clears_invented_flag(self):
-        def fake_post(path, data=None, headers=None, timeout=30):
+        def fake_post(path, data=None, headers=None, timeout=30, tries=3):
             if path == "/queue":
                 return b'{"queue_running": [], "queue_pending": []}'
             if path == "/prompt":

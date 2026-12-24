@@ -86,6 +86,9 @@ def batch(recipe_path, folder, out_dir=None, apply=False, pattern="*", recursive
             item = {"source": rel, "output": out.relative_to(out_dir).as_posix(), "rung": used.rung(),
                     "tool": used.tool(), "seconds": round(time.time() - t0, 3)}
             man[rel] = {"source_sha256": h, "steps": sh, "output": item["output"], "output_sha256": sha256(out)}
+            fell = [n[len(core.FELL):] for n in img.notes if n.startswith(core.FELL)]
+            if fell:
+                item["fell_back"] = fell
             done.append(item)
         except Exception as e:  # one bad file must not stop the rest
             failed.append({"source": rel, "error": f"{type(e).__name__}: {e}"})
@@ -102,6 +105,7 @@ def batch(recipe_path, folder, out_dir=None, apply=False, pattern="*", recursive
     if apply:
         res["written"] = done
         res["rung"] = max([d["rung"] for d in done] or [1])
+        res["notes"] = [f"{core.FELL}{d['source']}: {why}" for d in done for why in d.get("fell_back", [])]
     else:
         res["would_write"] = plan
         res["hint"] = "dry run: nothing written; add --apply to run"
