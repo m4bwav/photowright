@@ -27,6 +27,8 @@ claude plugin marketplace add m4bwav/photowright
 claude plugin install photowright@photowright
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/photowright`.
+
 Then check the tools from a clone with `python scripts/phw.py doctor`; in an installed plugin the script is under the plugin root (`${CLAUDE_PLUGIN_ROOT}/scripts/phw.py doctor`).
 
 ## Not for
