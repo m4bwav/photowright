@@ -81,10 +81,16 @@ def mip_sample(arr, X, Y, f, s):
 
 
 def remap(img, X, Y, used, op, fill=None, prefilter=False):
-    """Resample img at X, Y in linear light (premultiplied when alpha). Outside: transparent when
+    """Resample img at X, Y on the S-curve of linear light (core.to_sig, premultiplied when alpha), or in linear
+    light where the map shrinks and pixels are averaged. Outside: transparent when
     the image has alpha, else the fill colour (default black). prefilter: where the map shrinks the
     image by more than 2x, sample a Gaussian pyramid instead (inverse mapping alone aliases)."""
-    col = to_lin(img.color())
+    s = shrink_map(X, Y) if prefilter else None
+    mip = s is not None and float(s.max()) > 2.0
+    space = "linear" if mip else core.between_space(img)
+    into, back = (to_lin, to_enc) if space == "linear" else \
+        (lambda v: core.to_sig(to_lin(v)), lambda v: to_enc(core.from_sig(v)))
+    col = into(img.color())
     nc = col.shape[2]
     if img.alpha:
         a = img.px[..., -1:]
@@ -92,10 +98,9 @@ def remap(img, X, Y, used, op, fill=None, prefilter=False):
         f = [0.0] * (nc + 1)
     else:
         arr = col
-        f = to_lin(np.asarray(fill if fill is not None else [0.0] * nc, np.float32)).tolist()
-    s = shrink_map(X, Y) if prefilter else None
+        f = into(np.asarray(fill if fill is not None else [0.0] * nc, np.float32)).tolist()
     cv2 = probe("cv2")
-    if s is not None and float(s.max()) > 2.0:
+    if mip:
         r = mip_sample(arr, X, Y, f, s)
         used.add(op, 1, f"own mip-mapped sampling in linear light (prefiltered, max shrink {float(s.max()):.1f}x)")
     elif cv2 is not None and arr.shape[2] <= 4:
@@ -103,16 +108,16 @@ def remap(img, X, Y, used, op, fill=None, prefilter=False):
                       borderMode=cv2.BORDER_CONSTANT, borderValue=tuple(f) + (0,) * (4 - len(f)))
         if r.ndim == 2:
             r = r[..., None]
-        used.add(op, 2, "OpenCV remap (bilinear, linear light)")
+        used.add(op, 2, f"OpenCV remap (bilinear, {core.SPACE_WORDS[space]})")
     else:
         r, _ = bilinear(arr, X, Y, f)
-        used.add(op, 1, "own bilinear sampling in linear light")
+        used.add(op, 1, f"own bilinear sampling {core.SPACE_WORDS[space]}")
     if img.alpha:
         a2 = np.clip(r[..., -1:], 0, 1)
         c2 = np.where(a2 > 1e-6, r[..., :-1] / np.maximum(a2, 1e-6), 0)
-        px = np.concatenate([to_enc(c2), a2], axis=2)
+        px = np.concatenate([back(c2), a2], axis=2)
     else:
-        px = to_enc(r)
+        px = back(r)
     return img.copy(px=np.clip(px, 0, 1).astype(np.float32))
 
 

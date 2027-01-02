@@ -8,7 +8,7 @@ photowright is one skill for AI coding agents plus a command-line tool, `phw.py`
 
 ## What it does
 
-- **Adjust**: levels, curves, exposure, white balance, hue and saturation, LUTs, black and white, Camera Raw sliders (fitted to a reference photo's look with `camraw --match`), crop, straighten, resize in linear light, sharpen, denoise, dehaze, clarity, HDR toning, dodge and burn, format, bit depth and colour profile.
+- **Adjust**: levels, curves, exposure, white balance, hue and saturation, LUTs, black and white, Camera Raw sliders (fitted to a reference photo's look with `camraw --match`), crop, straighten, resize (shrink in linear light, enlarge with less ringing), sharpen, denoise, dehaze, clarity, HDR toning, dodge and burn, format, bit depth and colour profile.
 - **Select and cut out**: colour, luma, edge and flood selections, mask editing, a magnetic lasso, the parts in focus, a selection by words (needs a local model), background removal (GrabCut or colour key).
 - **Retouch**: spot heal, clone stamp, object removal and content-aware fill, red eye, dust and scratches, old-photo pass, content-aware move and extend, camera-shake reduction.
 - **Transform and merge**: mesh warp, liquify, perspective, lens and wide-angle correction, upscale (Lanczos, or SeedVR2 and Real-ESRGAN through ComfyUI), exposure fusion, merge to HDR and focus stacks, panorama stitch, new light from a side you name (`relight`).

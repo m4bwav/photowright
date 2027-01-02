@@ -35,7 +35,8 @@ Rules:
 - Defaults to know: Pillow `resize` defaults to BICUBIC (NEAREST for modes "1" and "P"); `thumbnail` defaults to BICUBIC with `reducing_gap=2.0`, and `reducing_gap >= 3.0` is "indistinguishable from fair resampling in most cases". Source: Pillow Image docs.
 
 Rules:
-- R6. Resize, blur, exposure, defocus and any averaging of light run on linear float32 (NumPy), then re-encode.
+- R6. Shrinking, blur, exposure, defocus and any averaging of light run on linear float32 (NumPy), then re-encode.
+- R27. Enlarging, rotating and warping put new pixels between old ones and average nothing. They run on an S-curve of linear light (`core.to_sig`): a filter with negative lobes dips below the dark side of every edge, and in linear light a small dip there is a visible dark rim. Encoded values ring least, but a rotated halftone loses 18% of its light in them; on the S-curve it keeps all of it. Measured in RESEARCH.md, R-20270101-1.
 - R7. Blend modes default to encoded values to match Photoshop and CSS, with an opt-in `--linear` flag.
 - R8. Curves, Levels and LUTs are applied to encoded values (that is what their UI means).
 - R9. Downscaling by large factors uses a box pre-reduce (or `reducing_gap`) before the final filter, to avoid aliasing.

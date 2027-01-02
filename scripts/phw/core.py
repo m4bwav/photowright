@@ -42,7 +42,7 @@ try:
 except Exception:  # pragma: no cover - Pillow built without LittleCMS
     ImageCms = None
 
-VERSION = "0.34.1"
+VERSION = "0.35.0"
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Hooks filled by the other modules of the package (masks, compose, layered).
@@ -100,6 +100,21 @@ def to_lin(v):
 def to_enc(v):
     v = np.clip(np.asarray(v, np.float32), 0, None)
     return np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055).astype(np.float32)
+
+
+SIG_C, SIG_M = 6.5, 0.5  # contrast and midpoint of the S-curve used between pixels (the values ImageMagick's docs give)
+_S0, _S1 = 1 / (1 + math.exp(SIG_C * SIG_M)), 1 / (1 + math.exp(SIG_C * (SIG_M - 1)))
+
+
+def to_sig(v):
+    """Linear light 0..1 on an S-curve, 0 and 1 kept. Interpolating there rings less in the darks than linear light,
+    and a mid grey made of black and white dots keeps its light, which encoded values lose (R-20270101-1)."""
+    v = np.clip(np.asarray(v, np.float32), 0, 1)
+    return (SIG_M - np.log(1 / (v * (_S1 - _S0) + _S0) - 1) / SIG_C).astype(np.float32)
+
+
+def from_sig(v):
+    return ((1 / (1 + np.exp(SIG_C * (SIG_M - np.asarray(v, np.float32)))) - _S0) / (_S1 - _S0)).astype(np.float32)
 
 
 def icc_name(icc):
@@ -439,9 +454,24 @@ def sha256(path):
 
 
 # ---------------------------------------------------------------- shared filters
-def per_channel_linear(img, fn):
-    """Run fn(2D)->2D on linear, premultiplied channels (R6, R13); return new px."""
+def between_space(img, asked=None):
+    """Where to interpolate when no pixel averages many others: the S-curve, or linear light for values outside 0..1."""
+    if asked not in (None, "auto", "linear", "sigmoid"):
+        raise ValueError(f"space: {asked!r} is not auto, linear or sigmoid")
+    c = img.color()
+    fits = bool(c.size) and float(c.min()) >= 0 and float(c.max()) <= 1
+    return "sigmoid" if asked != "linear" and fits else "linear"
+
+
+SPACE_WORDS = {"linear": "in linear light", "sigmoid": "on an S-curve of linear light"}
+
+
+def per_channel_linear(img, fn, space="linear"):
+    """Run fn(2D)->2D on linear, premultiplied channels (R6, R13), or on the S-curve of them (R27); return new px."""
     col = to_lin(img.color())
+    enc = to_enc
+    if space == "sigmoid":
+        col, enc = to_sig(col), lambda v: to_enc(from_sig(v))
     if img.alpha:
         a = img.px[..., -1:]
         chans = [col[..., i] * a[..., 0] for i in range(col.shape[2])] + [a[..., 0]]
@@ -450,10 +480,10 @@ def per_channel_linear(img, fn):
     res = [np.asarray(fn(ch), np.float32) for ch in chans]
     if img.alpha:
         a2 = np.clip(res[-1], 0, 1)
-        safe = np.where(a2 > 1e-6, a2, 1)
+        safe = np.where(a2 > 1e-6, res[-1], 1)  # the overshoot of alpha too, or the rim inside an edge gets brighter
         col2 = np.stack([np.where(a2 > 1e-6, r / safe, 0) for r in res[:-1]], axis=2)
-        return np.concatenate([to_enc(col2), a2[..., None]], axis=2)
-    return to_enc(np.stack(res, axis=2))
+        return np.concatenate([enc(col2), a2[..., None]], axis=2)
+    return enc(np.stack(res, axis=2))
 
 
 def gaussian_kernel(sigma):
@@ -743,8 +773,11 @@ def op_resize(img, p, used):
     w, h = resize_target(w0, h0, p)
     filt = {"lanczos": Image.LANCZOS, "bicubic": Image.BICUBIC, "bilinear": Image.BILINEAR,
             "nearest": Image.NEAREST, "box": Image.BOX}[p.get("filter", "lanczos")]
-    used.add("resize", 1, f"Pillow F-mode {p.get('filter', 'lanczos')} in linear light")
-    px = per_channel_linear(img, lambda ch: np.asarray(Image.fromarray(ch, "F").resize((w, h), filt)))
+    space = between_space(img, p.get("space"))
+    if p.get("space") != "sigmoid" and (w < w0 or h < h0 or (w, h) == (w0, h0) or filt in (Image.NEAREST, Image.BOX)):
+        space = "linear"  # shrinking averages light
+    used.add("resize", 1, f"Pillow F-mode {p.get('filter', 'lanczos')} {SPACE_WORDS[space]}")
+    px = per_channel_linear(img, lambda ch: np.asarray(Image.fromarray(ch, "F").resize((w, h), filt)), space)
     return img.copy(px=px)
 
 
@@ -776,9 +809,10 @@ def op_rotate(img, p, used):
     had_alpha = out.alpha
     work = out if had_alpha else out.copy(px=np.concatenate([out.px, np.ones((h, w, 1), np.float32)], 2), alpha=True)
     expand = bool(p.get("expand", True)) and not p.get("crop")
+    space = between_space(img, p.get("space"))
     px = per_channel_linear(work, lambda ch: np.asarray(
-        Image.fromarray(ch, "F").rotate(ang, resample=Image.BICUBIC, expand=expand, fillcolor=0.0)))
-    used.add("rotate", 1, "Pillow F-mode bicubic in linear light")
+        Image.fromarray(ch, "F").rotate(ang, resample=Image.BICUBIC, expand=expand, fillcolor=0.0)), space)
+    used.add("rotate", 1, f"Pillow F-mode bicubic {SPACE_WORDS[space]}")
     if p.get("crop"):
         wr, hr = inscribed(w, h, math.radians(ang))
         wr, hr = int(math.floor(wr)) - 2, int(math.floor(hr)) - 2
@@ -1024,6 +1058,8 @@ def cmd_resize(a):
     else:
         raise SystemExit("resize: give --scale or --width/--height")
     p["filter"] = a.filter
+    if a.space != "auto":
+        p["space"] = a.space
     a.draft = draft_size(a.input, a.width, a.height, a.scale)
     return edit_command(a, "resize", [{"op": "resize", "params": p}])
 
@@ -1034,6 +1070,8 @@ def cmd_rotate(a):
         p["flip"] = a.flip
     if a.fill:
         p["fill"] = floats(a.fill)
+    if a.space != "auto":
+        p["space"] = a.space
     return edit_command(a, "rotate", [{"op": "rotate", "params": p}])
 
 
@@ -1255,7 +1293,7 @@ GLOSSARY = {
     "lut": "Look-up table (.cube): maps every input colour to an output colour; 3D LUTs are interpolated trilinearly.",
     "unsharp mask": "Sharpen = image + amount x (image - blurred image), only where the difference beats a threshold.",
     "nl-means": "Non-local means denoising: averages patches that look alike anywhere in a window; OpenCV's fastNlMeans (rung 2).",
-    "lanczos": "A windowed sinc resampling filter: sharp with mild ringing. photowright runs it in linear light.",
+    "lanczos": "A windowed sinc resampling filter: sharp with mild ringing. photowright shrinks with it in linear light and enlarges on an S-curve of it.",
     "chroma subsampling": "JPEG storing colour at lower resolution (4:2:0). Use 4:4:4 for graphics and text (R20).",
     "rung": "photowright's tool ladder: 1 own code (Pillow, NumPy), 2 free tools (OpenCV, SciPy, vtracer), 3 local models, 4 closed apps (optional).",
     "recipe": "recipe.json: the source file and its sha256 plus a list of steps {op, params, mask, layer, seed}; phw.py run replays it.",
@@ -1425,7 +1463,7 @@ def build_parser():
     p.add_argument("--box", help="left,top,right,bottom")
     p.add_argument("--rect", help="x,y,width,height")
     p.add_argument("--aspect", help="W:H, centred, largest")
-    p = edit("resize", cmd_resize, "resize in linear light (Lanczos)")
+    p = edit("resize", cmd_resize, "resize (Lanczos): shrink in linear light, enlarge on an S-curve of it")
     p.add_argument("--width", type=int)
     p.add_argument("--height", type=int)
     p.add_argument("--scale", type=float)
@@ -1438,6 +1476,9 @@ def build_parser():
     p.add_argument("--no-expand", action="store_true")
     p.add_argument("--flip", choices=("h", "v"))
     p.add_argument("--fill", help="corner fill r,g,b 0..1 for images without alpha")
+    for q in (sub.choices["resize"], sub.choices["rotate"]):
+        q.add_argument("--space", choices=("auto", "linear", "sigmoid"), default="auto",
+                       help="where pixels are interpolated; linear gives the pixels of 0.34.1 and older")
     p = edit("sharpen", cmd_sharpen, "unsharp mask")
     p.add_argument("--amount", type=float, default=1.0)
     p.add_argument("--radius", type=float, default=1.0, help="Gaussian sigma in pixels")
