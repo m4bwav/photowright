@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw
 
 from . import core, masks
 from .core import OPS, floats, to_enc, to_lin
+from .filters import box_blur
 from .grading import with_mask
 from .transform import _reduce, bilinear, homography, load_others, multi, pts, remap
 
@@ -35,13 +36,23 @@ def lum(lin):
 
 
 # ---------------------------------------------------------------- tone mapping
+def edge_keeping_base(x, r, eps=0.2):
+    """Guided filter of a picture by itself (He, Sun and Tang): smooth where the local variance is
+    below eps, the picture itself where it is above, so an edge between bright and dark stays whole."""
+    m = box_blur(x, r)
+    v = np.maximum(box_blur(x.astype(np.float64) ** 2, r) - m * m, 0)
+    a = v / (v + eps)
+    return (box_blur(a, r) * x + box_blur((1 - a) * m, r)).astype(np.float32)
+
+
 def reinhard(lin, key=0.18, white=None, detail=0.0, sigma=8.0):
     """Reinhard et al. 2002 on luminance; colours keep their ratios. detail > 0 boosts the log
-    luminance detail layer (log L minus its Gaussian blur) by (1 + detail) before mapping."""
+    luminance detail layer by (1 + detail) before mapping; the base under it keeps its edges, because a
+    Gaussian base draws a halo along every one of them."""
     L = np.maximum(lum(lin), 1e-6).astype(np.float32)
     if detail:
         lg = np.log(L)
-        base = core.gaussian_blur(lg, sigma)
+        base = edge_keeping_base(lg, max(1, int(round(sigma))))
         L2 = np.exp(base + (lg - base) * (1.0 + detail)).astype(np.float32)
     else:
         L2 = L

@@ -46,6 +46,14 @@ Noisy: "top background removal tools" listicles, and MCP directories without dat
 
 ## Findings log
 
+### R-20270101-2 · 2027-01-01 · A detail boost over a Gaussian base draws halos; a guided filter does not
+- Summary: dividing a picture by a blurred copy is the textbook cause of halos in tone mapping, and `hdrtone --detail` did that on log luminance. Measured as the detail layer's size on smooth ground beside a strong edge over its size on texture (0 is no halo): 23 Kodak photos 1.17 before, 0.48 with a guided filter of the same radius; 14 other pictures, held out, 1.25 and 0.40, lower on 13 and level on one. By eye the glow round a lighthouse, two parrots and a barn roof was gone. Smaller `eps` leaves too little detail (texture 0.04 to 0.10 against 0.20); 0.2 keeps 0.13.
+- Tried and left out: pulling colours above 1 towards gray at their own luminance. It keeps the luminance to the digit where cutting off loses 0.03, in the 1.6% of pixels concerned, and turns the Lab hue more (2.6 against 1.6 degrees).
+- Track: subject
+- Sources: Steve Marschner and Peter Shirley, Fundamentals of Computer Graphics, 4th ed. (CRC Press, 2016), ch. 21.3, 21.8 and 21.12, paraphrased; the guided filter of He, Sun and Tang, written from its formula; own runs
+- Magnitude: 0.2
+- Applied: C-20270101-2
+
 ### R-20270101-1 · 2027-01-01 · Where to interpolate: linear light is right for shrinking and the worst choice for enlarging and rotating
 - Summary: a textbook chapter on filters says that one with negative lobes overshoots at every edge. `resize` enlarged and `rotate` turned in linear light, where a small undershoot on the dark side is large to the eye. Three ways on the 24 Kodak photos and 24 banners: linear light had the lowest mean PSNR in every test and was best on none of the 48, for enlargements of 1.5, 2 and 3 times from three kinds of small copies and for a turn of 3, 17 and 45 degrees and back. Encoded values and an S-curve (contrast 6.5, midpoint 0.5, the values ImageMagick documents for enlarging) were within 0.2 dB of each other for enlarging; for turning encoded values led by 0.5 to 0.9 dB. Then text, stars, a halftone and noise: turned in encoded values the halftone lost 18% of its light, on the S-curve none. So the S-curve. SSIM of lightness and the mean colour difference (dE2000) agree with PSNR.
 - Held out, through the command line, 0.34.1 against 0.35.0, 16 other pictures (portraits, medical, moon, page, textures): enlarged twice 32.6 to 33.2 dB, dE 1.81 to 1.72, better on 15; turned 7 degrees and back 38.8 to 41.3 dB, dE 0.71 to 0.59, pixels more than 8 L* too dark 0.89% to 0.23%, better on 16. Bilinear warps of 11 of them: 35.2 to 36.1 dB, better on all.

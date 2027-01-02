@@ -120,6 +120,17 @@ class Batch17(unittest.TestCase):
             return float(np.abs(a - np.mean(a)).mean())
         self.assertGreater(hp(det), hp(flat))
 
+    def test_hdrtone_detail_draws_no_halo(self):
+        rng = np.random.default_rng(5)
+        a = np.full((96, 160, 3), 40.0)
+        a[:, 80:] = 200
+        a[:, :40] += rng.integers(-12, 13, (96, 40, 1))
+        src = self.save("step.png", a)
+        out = arr(run("hdrtone", src, "--detail", "1.5", "-o", self.out())["output"])[..., 1].astype(float)
+        self.assertLess(np.ptp(out[20:76, 84:156]), 0.02 * 255, "the bright side stays even up to the edge")
+        flat = arr(run("hdrtone", src, "-o", self.out())["output"])[..., 1].astype(float)
+        self.assertGreater(out[:, 4:30].std(), 1.6 * flat[:, 4:30].std())
+
     # ------------------------------------------------------------ auto-align
     def test_autoalign(self):
         rng = np.random.default_rng(3)

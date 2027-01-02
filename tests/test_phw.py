@@ -423,6 +423,22 @@ class TestRecipe(Base):
 
 
 class TestCLI(Base):
+    def test_tiff_source_keeps_its_layout_tags_to_itself(self):
+        a = np.zeros((12, 20, 3), np.uint8)
+        a[:, :10, 0], a[:, 10:, 2] = 255, 255
+        rgb = Image.fromarray(a)
+        for mode in ("CMYK", "P", "1", "LAB", "L", "RGB"):
+            src, out = self.d / f"lay_{mode}.tif", self.d / f"lay_{mode}_o.tif"
+            exif = Image.Exif()
+            exif[271] = "Camera"
+            rgb.convert(mode).save(src, exif=exif)
+            phw.save(phw.load(src), out)
+            with Image.open(src) as i, Image.open(out) as o:
+                self.assertEqual(o.getexif().get(271), "Camera")
+                d = np.abs(np.asarray(i.convert("RGB"), float) - np.asarray(o.convert("RGB"), float))
+                self.assertLess(d.max(), 3, mode)
+                self.assertEqual(o.mode, "L" if mode == "L" else "RGB")
+
     def test_json_and_rung1_env(self):
         env = dict(os.environ, PHW_RUNG_MAX="1")
         out = subprocess.run([sys.executable, str(SCRIPT), "--json", "denoise", str(self.src)],

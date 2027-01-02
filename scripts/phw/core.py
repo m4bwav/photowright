@@ -250,6 +250,14 @@ def write_png16(path, arr16, icc=None, exif=None):
 
 
 # ---------------------------------------------------------------- load / save
+# Tags that say how a TIFF's own pixels are stored. Pillow lists them with the EXIF; written into another
+# picture they describe pixels that are not there (a CMYK, palette or black-and-white source made files
+# that nothing opens). 34675 is the ICC profile and 700 the XMP, which travel on their own.
+TIFF_LAYOUT = (254, 255, 256, 257, 258, 259, 262, 263, 266, 273, 277, 278, 279, 280, 281, 284, 290, 291, 292,
+               293, 301, 317, 318, 319, 320, 322, 323, 324, 325, 330, 332, 334, 336, 338, 339, 340, 341, 347,
+               512, 513, 514, 519, 520, 521, 529, 530, 531, 532, 700, 34675)
+
+
 def _exif_bytes(ex):
     if ex is None or len(ex) == 0:
         return None
@@ -339,7 +347,7 @@ def load(path, used=None, draft=None):
                     elif mode not in ("L", "LA", "RGB", "RGBA"):
                         if mode == "CMYK":
                             notes.append("CMYK converted with Pillow's naive formula (R4): no CMYK profile used")
-                        im2 = im2.convert("RGBA" if "A" in mode else "RGB")
+                        im2 = im2.convert("RGBA" if "A" in mode.upper() and mode != "LAB" else "RGB")
                     px = np.asarray(im2, np.float32) / 255.0
                     if px.ndim == 2:
                         px = px[..., None]
@@ -349,6 +357,9 @@ def load(path, used=None, draft=None):
             notes.append(f"EXIF orientation {orient} applied; saved as 1")
         if 274 in exif:
             del exif[274]
+        for t in TIFF_LAYOUT:
+            if t in exif:
+                del exif[t]
         alpha = px.shape[2] in (2, 4)
         if not icc:
             notes.append("no ICC profile: treated as sRGB (R2)")
@@ -1164,7 +1175,7 @@ def cmd_inspect(a):
         elif im.mode == "1":
             bits = 1
         r["bit_depth"] = bits
-        r["alpha"] = "A" in im.mode or "transparency" in im.info
+        r["alpha"] = im.mode.upper() in ("RGBA", "LA", "PA") or "transparency" in im.info
         icc = im.info.get("icc_profile")
         r["icc_profile"] = icc_name(icc)
         if not icc:
