@@ -439,6 +439,20 @@ class TestCLI(Base):
                 self.assertLess(d.max(), 3, mode)
                 self.assertEqual(o.mode, "L" if mode == "L" else "RGB")
 
+    def test_tiff_of_another_size_and_bigtiff_open_again(self):
+        im = Image.fromarray(np.tile(np.arange(64, dtype=np.uint8)[:, None, None] * 3, (1, 40, 3)))
+        for name, kw in (("plain", {}), ("lzw", {"compression": "tiff_lzw"}), ("big", {"big_tiff": True, "software": "Scanner"})):
+            src = self.d / f"{name}.tif"
+            im.save(src, **kw)
+            with Image.open(run("resize", src, "--scale", "0.5", "-o", self.d / f"{name}_o.tif")["output"]) as o:
+                self.assertEqual(o.size, (20, 32), name)
+                self.assertAlmostEqual(float(np.asarray(o).mean()), float(np.asarray(im).mean()), delta=1, msg=name)
+
+    def test_resize_refuses_a_size_below_zero(self):
+        for p in ({"scale": -1}, {"width": -5}, {"height": float("nan")}):
+            with self.assertRaises(ValueError):
+                phw.resize_target(40, 30, p)
+
     def test_json_and_rung1_env(self):
         env = dict(os.environ, PHW_RUNG_MAX="1")
         out = subprocess.run([sys.executable, str(SCRIPT), "--json", "denoise", str(self.src)],

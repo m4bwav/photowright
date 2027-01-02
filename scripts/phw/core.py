@@ -261,6 +261,7 @@ TIFF_LAYOUT = (254, 255, 256, 257, 258, 259, 262, 263, 266, 273, 277, 278, 279, 
 def _exif_bytes(ex):
     if ex is None or len(ex) == 0:
         return None
+    ex.bigtiff = False  # from a BigTIFF the block gets a header that Pillow cannot read back
     return ex.tobytes()
 
 
@@ -767,6 +768,9 @@ def op_crop(img, p, used):
 
 def resize_target(w, h, p):
     """Target size from a resize step: scale, width and/or height (one side keeps the aspect)."""
+    for k in ("scale", "width", "height"):
+        if p.get(k) is not None and not float(p[k]) > 0:
+            raise ValueError(f"resize: {k} must be above 0, not {p[k]}")
     if p.get("scale"):
         return max(1, round(w * float(p["scale"]))), max(1, round(h * float(p["scale"])))
     pw, ph = p.get("width"), p.get("height")
