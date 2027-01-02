@@ -10,6 +10,18 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 Every entry below is in a tagged release; the version is in each heading.
 
+### C-20270101-1 · 2027-01-01 · 0.35.0: enlarging, rotating and warping ring less: pixels are interpolated on an S-curve of linear light
+- because: R-20270101-1. Interpolating in linear light was the worst of three ways in every test: dark rims beside bright edges.
+- files: scripts/phw/core.py (`to_sig`, `between_space`, `resize`, `rotate`, `--space`), scripts/phw/transform.py (`remap`), tests/test_phw.py, references/image-fundamentals.md (R6, R27), references/upscale-restore.md, skills/photowright/SKILL.md, README.md, version fields
+
+Shrinking still runs in linear light. `resize` and `rotate` take `--space linear` for the pixels of 0.34.1; a recipe from an older version replays with the new interpolation unless its step says `"space": "linear"`. Values outside 0 to 1 stay in linear light. Also mended: colours just inside the edge of a cutout got brighter when the filter overshot, because the overshoot of the alpha channel was cut off before the division. And a TIFF in CMYK, Lab, a palette or black and white, saved as TIFF, came out as a file that no program opens, mostly without an error: the tags that describe how the source stored its pixels went along with its EXIF. The same happened to nearly every TIFF saved as TIFF in another size. They stay behind now (`TIFF_LAYOUT` in core.py), and a Lab picture no longer gains an alpha channel. A BigTIFF opens, and `resize` refuses a negative size, which gave a picture of one pixel.
+
+### C-20270101-2 · 2027-01-01 · 0.35.0: `hdrtone --detail` without halos
+- because: R-20270101-2. The detail layer was the picture minus a Gaussian blur of it, which draws a glow along every edge between bright and dark.
+- files: scripts/phw/hdr.py (`edge_keeping_base`), tests/test_phw17.py
+
+The base under the detail is a guided filter now, which leaves strong edges whole. The same `--detail` lifts texture about two thirds as much as in 0.34.1; go higher where that is too little. Without `--detail` nothing changes.
+
 ### C-20261223-1 · 2026-12-23 · 0.34.1: a caller's list stays whole: ffmpeg gets no standard input
 - because: ffmpeg reads key presses from the input it inherits. In a shell loop such as `while read f; do ... "$f"; done` it took file names out of the list (of five names two were left), and a `q` in there ended a file early with exit code 0; `phw frames` wrote 933 of 2,250 frames.
 - files: scripts/phw/docio.py, scripts/phw/pixelart.py, tests/test_child_stdin.py, version fields

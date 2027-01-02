@@ -4,7 +4,8 @@
 Checked 2026-11-16.
 
 ## Resampling done right (rung 1)
-- Decode sRGB to linear light, resize, encode back; resizing gamma-encoded values darkens fine detail. https://www.ericbrasseur.org/gamma.html
+- Shrink: decode sRGB to linear light, resize, encode back; shrinking gamma-encoded values darkens fine detail. https://www.ericbrasseur.org/gamma.html
+- Enlarge: on an S-curve of linear light (rule R27 in [image-fundamentals.md](image-fundamentals.md)); in linear light Lanczos leaves dark rims beside bright edges.
 - Downscaling needs a kernel widened by the scale factor (antialiasing); Pillow's `resize` does this. https://pillow.readthedocs.io/en/stable/handbook/concepts.html#filters
 - Lanczos-3 for photos, nearest for pixel art; premultiply alpha before resampling. https://www.libvips.org/API/current/libvips-resample.html
 - Recovered vs invented: classic resampling invents nothing. Any model output is flagged invented in the recipe; measure it by downscaling the result back to source size and diffing against the source (large residual = hallucinated detail), and keep the source as its own layer. `upscale` prints that distance as `back_psnr` for every model route.

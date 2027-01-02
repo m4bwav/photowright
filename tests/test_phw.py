@@ -280,6 +280,39 @@ class TestGeometry(Base):
         self.assertLess(float(mid.max() - mid.min()), 0.02)
         self.assertEqual(r["rung"], 1)
 
+    def test_enlarge_and_rotate_ring_less_than_linear(self):
+        a = np.full((40, 40, 3), 110, np.uint8)
+        a[12:28, 12:28] = 250  # a bright square on a dark ground
+        p = self.png(a, "square.png", "RGB")
+        for cmd in (("resize", "--scale", "3"), ("rotate", "--angle", "9", "--no-expand")):
+            new, old = (run(cmd[0], p, *cmd[1:], "--space", s) for s in ("auto", "linear"))
+            self.assertIn("S-curve", str(new["used"]))
+            c = slice(20, -20) if cmd[0] == "resize" else slice(8, 32)
+            dark = [110 / 255 - float(arr(r["output"])[c, c, :3].min()) for r in (new, old)]
+            self.assertLess(dark[0], 0.6 * dark[1], cmd)  # how far the ground dips beside the square
+
+    def test_rotate_keeps_the_light_of_fine_dots(self):
+        a = ((np.indices((80, 80)).sum(axis=0) % 2) * 255).astype(np.uint8)
+        p = self.png(np.stack([a] * 3, axis=2), "dots.png", "RGB")
+        mid = arr(run("rotate", p, "--angle", "7", "--no-expand")["output"])[20:60, 20:60, :3]
+        lin = np.where(mid <= 0.04045, mid / 12.92, ((mid + 0.055) / 1.055) ** 2.4)
+        self.assertAlmostEqual(float(lin.mean()), 0.5, delta=0.01)
+
+    def test_enlarge_alpha_keeps_the_colour_at_the_edge(self):
+        a = np.zeros((16, 16, 4), np.uint8)
+        a[:, 8:] = (200, 60, 30, 255)
+        out = arr(run("resize", self.png(a, "edge.png", "RGBA"), "--scale", "3")["output"])
+        vis = out[..., 3] > 0.05
+        self.assertLess(float(np.abs(out[..., :3][vis] - np.array([200, 60, 30]) / 255).max()), 0.01)
+
+    def test_curve_keeps_black_and_white_and_flat_images(self):
+        from phw import core
+        v = np.linspace(0, 1, 257, dtype=np.float32)
+        self.assertLess(float(np.abs(core.from_sig(core.to_sig(v)) - v).max()), 1e-5)
+        for g in (0, 1, 127, 255):
+            p = self.png(np.full((9, 7, 3), g, np.uint8), f"flat{g}.png", "RGB")
+            self.assertTrue((np.round(arr(run("resize", p, "--scale", "2.5")["output"]) * 255) == g).all(), g)
+
     def test_resize_alpha_no_dark_fringe(self):
         a = np.zeros((16, 16, 4), np.uint8)
         a[:, 8:] = (255, 255, 255, 255)  # white opaque right half, black transparent left
@@ -390,6 +423,36 @@ class TestRecipe(Base):
 
 
 class TestCLI(Base):
+    def test_tiff_source_keeps_its_layout_tags_to_itself(self):
+        a = np.zeros((12, 20, 3), np.uint8)
+        a[:, :10, 0], a[:, 10:, 2] = 255, 255
+        rgb = Image.fromarray(a)
+        for mode in ("CMYK", "P", "1", "LAB", "L", "RGB"):
+            src, out = self.d / f"lay_{mode}.tif", self.d / f"lay_{mode}_o.tif"
+            exif = Image.Exif()
+            exif[271] = "Camera"
+            rgb.convert(mode).save(src, exif=exif)
+            phw.save(phw.load(src), out)
+            with Image.open(src) as i, Image.open(out) as o:
+                self.assertEqual(o.getexif().get(271), "Camera")
+                d = np.abs(np.asarray(i.convert("RGB"), float) - np.asarray(o.convert("RGB"), float))
+                self.assertLess(d.max(), 3, mode)
+                self.assertEqual(o.mode, "L" if mode == "L" else "RGB")
+
+    def test_tiff_of_another_size_and_bigtiff_open_again(self):
+        im = Image.fromarray(np.tile(np.arange(64, dtype=np.uint8)[:, None, None] * 3, (1, 40, 3)))
+        for name, kw in (("plain", {}), ("lzw", {"compression": "tiff_lzw"}), ("big", {"big_tiff": True, "software": "Scanner"})):
+            src = self.d / f"{name}.tif"
+            im.save(src, **kw)
+            with Image.open(run("resize", src, "--scale", "0.5", "-o", self.d / f"{name}_o.tif")["output"]) as o:
+                self.assertEqual(o.size, (20, 32), name)
+                self.assertAlmostEqual(float(np.asarray(o).mean()), float(np.asarray(im).mean()), delta=1, msg=name)
+
+    def test_resize_refuses_a_size_below_zero(self):
+        for p in ({"scale": -1}, {"width": -5}, {"height": float("nan")}):
+            with self.assertRaises(ValueError):
+                phw.resize_target(40, 30, p)
+
     def test_json_and_rung1_env(self):
         env = dict(os.environ, PHW_RUNG_MAX="1")
         out = subprocess.run([sys.executable, str(SCRIPT), "--json", "denoise", str(self.src)],

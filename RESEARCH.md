@@ -46,6 +46,23 @@ Noisy: "top background removal tools" listicles, and MCP directories without dat
 
 ## Findings log
 
+### R-20270101-2 · 2027-01-01 · A detail boost over a Gaussian base draws halos; a guided filter does not
+- Summary: dividing a picture by a blurred copy is the textbook cause of halos in tone mapping, and `hdrtone --detail` did that on log luminance. Measured as the detail layer's size on smooth ground beside a strong edge over its size on texture (0 is no halo): 23 Kodak photos 1.17 before, 0.48 with a guided filter of the same radius; 14 other pictures, held out, 1.25 and 0.40, lower on 13 and level on one. By eye the glow round a lighthouse, two parrots and a barn roof was gone. Smaller `eps` leaves too little detail (texture 0.04 to 0.10 against 0.20); 0.2 keeps 0.13.
+- Tried and left out: pulling colours above 1 towards gray at their own luminance. It keeps the luminance to the digit where cutting off loses 0.03, in the 1.6% of pixels concerned, and turns the Lab hue more (2.6 against 1.6 degrees).
+- Track: subject
+- Sources: Steve Marschner and Peter Shirley, Fundamentals of Computer Graphics, 4th ed. (CRC Press, 2016), ch. 21.3, 21.8 and 21.12, paraphrased; the guided filter of He, Sun and Tang, written from its formula; own runs
+- Magnitude: 0.2
+- Applied: C-20270101-2
+
+### R-20270101-1 · 2027-01-01 · Where to interpolate: linear light is right for shrinking and the worst choice for enlarging and rotating
+- Summary: a textbook chapter on filters says that one with negative lobes overshoots at every edge. `resize` enlarged and `rotate` turned in linear light, where a small undershoot on the dark side is large to the eye. Three ways on the 24 Kodak photos and 24 banners: linear light had the lowest mean PSNR in every test and was best on none of the 48, for enlargements of 1.5, 2 and 3 times from three kinds of small copies and for a turn of 3, 17 and 45 degrees and back. Encoded values and an S-curve (contrast 6.5, midpoint 0.5, the values ImageMagick documents for enlarging) were within 0.2 dB of each other for enlarging; for turning encoded values led by 0.5 to 0.9 dB. Then text, stars, a halftone and noise: turned in encoded values the halftone lost 18% of its light, on the S-curve none. So the S-curve. SSIM of lightness and the mean colour difference (dE2000) agree with PSNR.
+- Held out, through the command line, 0.34.1 against 0.35.0, 16 other pictures (portraits, medical, moon, page, textures): enlarged twice 32.6 to 33.2 dB, dE 1.81 to 1.72, better on 15; turned 7 degrees and back 38.8 to 41.3 dB, dE 0.71 to 0.59, pixels more than 8 L* too dark 0.89% to 0.23%, better on 16. Bilinear warps of 11 of them: 35.2 to 36.1 dB, better on all.
+- Limits: PSNR counted in linear light favours linear light for shrinking and sees hardly any difference for turning. Mild shrinking (a seventh to a half off) looked better on the S-curve too by three of four measures; left in linear light, because shrinking averages and must keep the light of fine dots. Pencil noise came out a little softer in a turn.
+- Track: subject
+- Sources: Steve Marschner and Peter Shirley, Fundamentals of Computer Graphics, 4th ed. (CRC Press, 2016), ch. 9.3 and 9.4, paraphrased; https://usage.imagemagick.org/resize/ (idea and the two numbers); own runs
+- Magnitude: 0.3
+- Applied: C-20270101-1
+
 ### R-20261223-4 · 2026-12-23 · Qwen-Image-Layered lays translucent films over a plain ground: the first live run of `--keep-source`
 - Summary: The first live runs, on made-up scenes whose true background is known. On textured grounds (bricks with a notice, boards, patterned tiles) the flag did what R-20261222-2 says: the source to the bit away from the subjects, and warnings where the model left a shadow behind. On plain grounds the model often splits the ground itself: a background that is too light or too dark plus one or two translucent layers over the whole frame that make up for it. The films counted as subject, so on such a split the flag kept nothing of the source, and a faint uneven haze darkened the kept pixels, so that the flattened picture was further from the source than without the flag. A film is in the source already, so it now goes into the background layer first: the background then comes close to the true one, and pictures without a film come out byte for byte as before. Not repairable: a split that puts the ground in an upper layer with the subject cut out of it (another seed was clean), and pale ghosts of the subjects painted into the background, which no note names. To see it yourself: render a subject with a soft shadow over a plain ground you keep, run the line under Sources with a few seeds, with and without the flag, and compare the background layer with the ground.
 - Track: subject
